@@ -95,7 +95,7 @@ function jpgFor(src: string) {
 
 export function mapDbPromotion(r: DbPromotion): Promotion {
   const alt = r.poster_alt?.trim() || `Poster: ${r.title}`;
-  const posters = [r.poster_url, r.poster2_url].filter((x): x is string => !!x).map((src, i) => ({ src, jpg: jpgFor(src), alt: i === 0 ? alt : `${alt} (2)` }));
+  const posters = [r.poster_url, r.poster2_url].filter((x): x is string => !!x).map((src, i) => ({ src, jpg: jpgFor(src), alt: i === 0 ? alt : `${alt} – poster kedua` }));
   const groups = parseGroups(r.includes);
   return {
     id: r.id,
