@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { computeOpenStatus } from '@/lib/clinic';
+import { computeOpenStatus, summarizeHours } from '@/lib/clinic';
 import { useClinicSettings } from '@/lib/remote';
 import { useLang } from '@/lib/i18n';
 
@@ -14,7 +14,7 @@ export function OpenStatusBadge({ className = '' }: { className?: string }) {
     return () => clearInterval(i);
   }, []);
   const s = computeOpenStatus(data.hours, now ?? new Date(0));
-  const show = now ? s : computeOpenStatus(null);
+  const show = now ? s : summarizeHours(data.hours);
   const color =
     show.state === 'open' ? 'bg-emerald-600' : show.state === 'closed' ? 'bg-rose-600' : 'bg-amber-400';
   const label = lang === 'en' ? show.labelEn : show.label;

@@ -73,3 +73,11 @@ Selepas sebarang perubahan kod: `npm run check:content && npm run build`, kemudi
 ## Bantuan kecemasan teknikal
 - Laman tidak boleh dibuka: semak status Vercel (vercel.com/dashboard) dan domain.
 - Admin tidak boleh log masuk: semak Supabase (projek percuma akan *pause* selepas 7 hari tanpa aktiviti – tekan **Restore** di papan pemuka Supabase). Laman awam tetap berfungsi menggunakan kandungan statik.
+
+## Promosi daripada poster (tanpa Supabase)
+
+1. Simpan poster dalam `public/promosi/` (WebP untuk paparan, JPG untuk pratonton media sosial).
+2. Tambah satu entri dalam `src/content/promotions.ts`: tajuk, harga (`priceGroups`), `excludesConsultation`, `start_date`/`end_date`, teks alt poster.
+3. Promosi hilang sendiri daripada senarai dan sitemap selepas `end_date` (halaman kekal dengan notis "telah tamat" dan `noindex`).
+4. Jangan iklankan ubat preskripsi (Racun Kumpulan B/C) kepada orang awam – Polisi Lembaga Iklan Ubat MAB 1/2025.
+5. Jika klinik memperoleh nombor kelulusan iklan (KKLIU), isi medan `kkliu` supaya dipaparkan pada halaman promosi.

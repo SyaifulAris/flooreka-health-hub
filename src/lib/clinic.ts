@@ -72,6 +72,19 @@ const toMin = (hhmm: string) => {
 
 export type OpenStatus = { state: 'open' | 'closed' | 'unknown'; label: string; labelEn: string; detail?: string; detailEn?: string };
 
+/** Ringkasan neutral (tanpa masa semasa) untuk HTML awal sebelum jam pelayar tersedia. */
+export function summarizeHours(hours: WeeklyHours | null | undefined): OpenStatus {
+  if (!hours || Object.keys(hours).length === 0) return computeOpenStatus(null);
+  const days = [0, 1, 2, 3, 4, 5, 6].map((d) => hours[d as 0]);
+  const sig = (h: (typeof days)[number]) => (!h || h.closed ? 'x' : h.sessions.map((s) => `${s.open}-${s.close}`).join(','));
+  const first = days[0];
+  if (first && !first.closed && first.sessions.length === 1 && days.every((h) => sig(h) === sig(first))) {
+    const { open, close } = first.sessions[0];
+    return { state: 'unknown', label: 'Dibuka setiap hari', labelEn: 'Open daily', detail: `${open} – ${close}`, detailEn: `${open} – ${close}` };
+  }
+  return { state: 'unknown', label: 'Lihat waktu operasi', labelEn: 'See opening hours' };
+}
+
 export function computeOpenStatus(hours: WeeklyHours | null | undefined, date = new Date()): OpenStatus {
   if (!hours || Object.keys(hours).length === 0) {
     return { state: 'unknown', label: 'Hubungi untuk waktu operasi', labelEn: 'Contact us for opening hours' };
