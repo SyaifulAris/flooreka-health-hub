@@ -1,19 +1,117 @@
 'use client';
 import { useRef } from 'react';
-import { CalendarRange, ChevronLeft, ChevronRight, Megaphone, Tag } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, CalendarRange, ChevronLeft, ChevronRight, Megaphone, Tag } from 'lucide-react';
 import { usePromotions } from '@/lib/remote';
 import { promoMessage, waLink } from '@/lib/whatsapp';
 import { track } from '@/lib/analytics';
+import { allPrices, fmtRM, PROMO_TYPE_LABEL } from '@/content/promotions';
+import type { Promotion } from '@/lib/types';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
 import { fmtDate } from '../ui/format';
 
-const TYPE_LABEL: Record<string, string> = {
-  pakej: 'Pakej pemeriksaan', saringan: 'Program saringan', vaksinasi: 'Promosi vaksinasi', kempen: 'Kempen kesihatan',
-  waktu: 'Perubahan waktu operasi', cuti: 'Hebahan cuti umum', komuniti: 'Program komuniti', lain: 'Pengumuman',
-};
+/** Paparan harga ringkas: satu harga (dengan harga asal) atau "Dari RMx". */
+export function PriceTag({ p, size = 'md' }: { p: Promotion; size?: 'md' | 'lg' }) {
+  const prices = allPrices(p);
+  if (!prices.length) return null;
+  const big = size === 'lg' ? 'text-4xl' : 'text-3xl';
+  if (prices.length === 1) {
+    const x = prices[0];
+    return (
+      <p className="flex flex-wrap items-baseline gap-x-2">
+        <span className={`${big} font-extrabold text-sunset-700 dark:text-sunset-300`}>{fmtRM(x.price)}</span>
+        {x.was && (
+          <span className="text-sm text-muted">
+            <span className="sr-only">Harga biasa </span>
+            <s>{fmtRM(x.was)}</s>
+          </span>
+        )}
+      </p>
+    );
+  }
+  const min = Math.min(...prices.map((x) => x.price));
+  return (
+    <p className="flex items-baseline gap-2">
+      <span className="text-sm font-semibold text-muted">Dari</span>
+      <span className={`${big} font-extrabold text-sunset-700 dark:text-sunset-300`}>{fmtRM(min)}</span>
+    </p>
+  );
+}
 
-export function PromoList({ layout = 'carousel' }: { layout?: 'carousel' | 'grid' }) {
-  const { data, loading } = usePromotions();
+export function PromoValidity({ p, className = '' }: { p: Promotion; className?: string }) {
+  if (!p.start_date && !p.end_date) return null;
+  return (
+    <p className={`inline-flex items-center gap-1.5 text-sm text-muted ${className}`}>
+      <CalendarRange className="h-4 w-4 shrink-0" aria-hidden />
+      {p.start_date ? `${fmtDate(p.start_date)} – ` : 'Sah sehingga '}
+      {p.end_date ? fmtDate(p.end_date) : 'dimaklumkan'}
+    </p>
+  );
+}
+
+function PromoCard({ p, carousel }: { p: Promotion; carousel: boolean }) {
+  const poster = p.posters?.[0] ?? (p.poster_url ? { src: p.poster_url, alt: `Poster: ${p.title}` } : null);
+  const href = p.slug ? `/promosi/${p.slug}` : null;
+  const img = poster ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={poster.src} alt={poster.alt} className="h-full w-full object-contain p-3 transition duration-300 group-hover:scale-[1.02]" loading="lazy" decoding="async" />
+  ) : (
+    <Tag className="h-14 w-14 text-brand-600 dark:text-brand-300" aria-hidden />
+  );
+  return (
+    <article className={`card group flex flex-col overflow-hidden ${carousel ? 'w-[85%] shrink-0 snap-start sm:w-[46%] lg:w-[31%]' : ''}`}>
+      <div className="relative grid aspect-[4/5] place-items-center bg-gradient-to-br from-sunset-50 via-white to-brand-50 dark:from-ink-900 dark:via-ink-950 dark:to-brand-950">
+        {href ? (
+          <Link href={href} className="grid h-full w-full place-items-center" tabIndex={-1} aria-hidden>
+            {img}
+          </Link>
+        ) : (
+          img
+        )}
+        {poster && <span className="absolute bottom-2 right-3 rounded bg-white/80 px-1.5 text-[11px] text-ink-700 dark:bg-ink-900/80 dark:text-ink-200">Gambar hiasan</span>}
+      </div>
+      <div className="flex flex-1 flex-col p-5">
+        <span className="chip mb-2 self-start bg-sunset-50 text-sunset-700 dark:bg-sunset-700/20 dark:text-sunset-200">{PROMO_TYPE_LABEL[p.type] || p.type}</span>
+        <h3 className="text-lg leading-snug">
+          {href ? (
+            <Link href={href} className="hover:text-brand-700 hover:underline dark:hover:text-brand-300">
+              {p.title}
+            </Link>
+          ) : (
+            p.title
+          )}
+        </h3>
+        <p className="mt-1 flex-1 whitespace-pre-line text-muted">{p.description}</p>
+        <div className="mt-3 space-y-1">
+          <PriceTag p={p} />
+          {p.excludesConsultation && <p className="text-sm text-muted">Harga tidak termasuk konsultasi doktor.</p>}
+          <PromoValidity p={p} />
+        </div>
+        <div className={`mt-4 grid gap-2 ${href ? 'sm:grid-cols-2' : ''}`}>
+          {href && (
+            <Link href={href} className="btn-ghost" onClick={() => track('promo_click', `${p.id}-detail`)}>
+              Butiran <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          )}
+          <a
+            href={waLink(p.whatsapp_message || promoMessage(p.title))}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => track('promo_click', p.id)}
+            className="btn-wa"
+            aria-label={`Tanya melalui WhatsApp: ${p.title}`}
+          >
+            <WhatsAppIcon /> WhatsApp
+          </a>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function PromoList({ layout = 'carousel', initial = [], exclude }: { layout?: 'carousel' | 'grid'; initial?: Promotion[]; exclude?: string }) {
+  const { data: all, loading } = usePromotions(initial);
+  const data = exclude ? all.filter((p) => p.id !== exclude) : all;
   const ref = useRef<HTMLDivElement>(null);
   const scroll = (d: number) => ref.current?.scrollBy({ left: d * (ref.current.clientWidth * 0.8), behavior: 'smooth' });
 
@@ -34,42 +132,12 @@ export function PromoList({ layout = 'carousel' }: { layout?: 'carousel' | 'grid
     );
   }
 
-  const cards = data.map((p) => (
-    <article key={p.id} className={`card flex flex-col overflow-hidden ${layout === 'carousel' ? 'w-[85%] shrink-0 snap-start sm:w-[46%] lg:w-[31%]' : ''}`}>
-      {p.poster_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={p.poster_url} alt={`Poster: ${p.title}`} className="aspect-[4/3] w-full object-cover" loading="lazy" />
-      ) : (
-        <div className="grid aspect-[4/3] place-items-center bg-gradient-to-br from-brand-100 to-leaf-100 dark:from-brand-900 dark:to-leaf-900">
-          <Tag className="h-14 w-14 text-brand-600 dark:text-brand-300" aria-hidden />
-        </div>
-      )}
-      <div className="flex flex-1 flex-col p-5">
-        <span className="chip mb-2 self-start bg-sunset-50 text-sunset-700 dark:bg-sunset-700/20 dark:text-sunset-200">{TYPE_LABEL[p.type] || p.type}</span>
-        <h3 className="text-lg">{p.title}</h3>
-        <p className="mt-1 flex-1 whitespace-pre-line text-muted">{p.description}</p>
-        {(p.start_date || p.end_date) && (
-          <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-muted">
-            <CalendarRange className="h-4 w-4" aria-hidden /> {fmtDate(p.start_date)} – {p.end_date ? fmtDate(p.end_date) : 'sehingga dimaklumkan'}
-          </p>
-        )}
-        <a
-          href={waLink(p.whatsapp_message || promoMessage(p.title))}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => track('promo_click', p.id)}
-          className="btn-wa mt-4"
-        >
-          <WhatsAppIcon /> Tanya melalui WhatsApp
-        </a>
-      </div>
-    </article>
-  ));
+  const cards = data.map((p) => <PromoCard key={p.id} p={p} carousel={layout === 'carousel'} />);
 
   if (layout === 'grid') return <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{cards}</div>;
   return (
     <div className="relative">
-      <div ref={ref} className="no-scrollbar flex snap-x snap-mandatory gap-5 overflow-x-auto pb-2" tabIndex={0} aria-label="Senarai promosi">
+      <div ref={ref} className="no-scrollbar flex snap-x snap-mandatory gap-5 overflow-x-auto pb-2" tabIndex={0} aria-label="Senarai promosi" role="region">
         {cards}
       </div>
       {data.length > 1 && (

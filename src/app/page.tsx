@@ -15,6 +15,7 @@ import { OpenStatusBadge } from '@/components/layout/OpenStatus';
 import { TipOfDay } from '@/components/home/TipOfDay';
 import { NewsList } from '@/components/home/NewsList';
 import { PromoList } from '@/components/home/PromoList';
+import { activePromotions } from '@/content/promotions';
 import { ArticleCard } from '@/components/ui/ArticleCard';
 import { EmergencyBox } from '@/components/ui/Notices';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
@@ -220,7 +221,7 @@ export default function HomePage() {
             </div>
             <Link href="/promosi" className="btn-ghost shrink-0"><T k="common.viewAll" /> <ArrowRight className="h-4 w-4" aria-hidden /></Link>
           </div>
-          <PromoList />
+          <PromoList initial={activePromotions()} />
         </div>
       </section>
 

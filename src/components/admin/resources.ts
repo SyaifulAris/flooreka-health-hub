@@ -40,7 +40,7 @@ export const STATUS_OPTS = [
 ];
 
 const PROMO_TYPES = [
-  ['pakej', 'Pakej pemeriksaan kesihatan'], ['saringan', 'Program saringan kesihatan'], ['vaksinasi', 'Promosi vaksinasi'], ['kempen', 'Kempen kesihatan'],
+  ['pakej', 'Pakej pemeriksaan kesihatan'], ['ujian', 'Pemeriksaan & ujian'], ['saringan', 'Program saringan kesihatan'], ['vaksinasi', 'Promosi vaksinasi'], ['kempen', 'Kempen kesihatan'],
   ['waktu', 'Perubahan waktu operasi'], ['cuti', 'Hebahan cuti umum'], ['komuniti', 'Program komuniti'], ['lain', 'Pengumuman lain'],
 ].map(([value, label]) => ({ value, label }));
 
@@ -48,7 +48,7 @@ export const RESOURCES: Resource[] = [
   {
     id: 'promosi', table: 'promotions', title: 'Promosi & Pengumuman', icon: 'Megaphone', adminOnly: true,
     orderBy: { col: 'sort', asc: true },
-    intro: 'Promosi dipaparkan secara automatik antara tarikh mula dan tamat jika status Aktif. Jangan paparkan harga atau tawaran yang belum disahkan.',
+    intro: 'Promosi dipaparkan secara automatik antara tarikh mula dan tamat jika status Aktif. Jangan paparkan harga atau tawaran yang belum disahkan. Ubat preskripsi (Racun Kumpulan B/C) tidak boleh diiklankan kepada orang awam (Polisi LIU MAB 1/2025).',
     fields: [
       { key: 'title', label: 'Tajuk', type: 'text', required: true, max: 150, wide: true },
       { key: 'type', label: 'Jenis', type: 'select', options: PROMO_TYPES, required: true },

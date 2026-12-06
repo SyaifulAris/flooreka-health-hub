@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from './supabase';
 import { OPERATING_HOURS, OPERATING_HOURS_NOTE, SERVICES, DOCTORS } from '@/config/clinic-settings';
@@ -61,8 +61,13 @@ export function useClinicSettings() {
   );
 }
 
-export function usePromotions() {
-  return useRemote<Promotion[]>(
+/**
+ * Promosi aktif: promosi daripada admin (Supabase) + promosi statik daripada
+ * poster rasmi (src/content/promotions.ts). `initial` dikira di pelayan supaya
+ * HTML awal (SEO) dan hidrasi sepadan.
+ */
+export function usePromotions(initial: Promotion[] = []) {
+  const state = useRemote<Promotion[]>(
     'promotions',
     async (sb) => {
       const d = today();
@@ -79,6 +84,8 @@ export function usePromotions() {
     },
     [],
   );
+  const data = useMemo(() => (state.remote ? [...state.data, ...initial] : initial), [state.remote, state.data, initial]);
+  return { ...state, data };
 }
 
 export function useServices() {

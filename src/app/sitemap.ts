@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next';
 import { SITE_URL } from '@/lib/clinic';
 import { getAllArticles } from '@/lib/server-data';
 import { GAMES } from '@/content/games';
+import { activePromotions } from '@/content/promotions';
 
 export const revalidate = 3600;
 
@@ -16,6 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const articles = await getAllArticles();
   return [
     ...statics.map(([p, priority, changeFrequency]) => ({ url: `${SITE_URL}${p}`, lastModified: now, changeFrequency, priority })),
+    ...activePromotions().filter((p) => p.slug).map((p) => ({ url: `${SITE_URL}/promosi/${p.slug}`, lastModified: now, changeFrequency: 'weekly' as const, priority: 0.7 })),
     ...GAMES.map((g) => ({ url: `${SITE_URL}/permainan/${g.slug}`, lastModified: now, changeFrequency: 'monthly' as const, priority: 0.6 })),
     ...articles.map((a) => ({ url: `${SITE_URL}/info-kesihatan/${a.slug}`, lastModified: new Date(a.lastReviewed), changeFrequency: 'monthly' as const, priority: 0.8 })),
   ];

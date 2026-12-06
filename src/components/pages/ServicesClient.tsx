@@ -1,5 +1,6 @@
 'use client';
-import { ClipboardList, UserRound } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, ClipboardList, UserRound } from 'lucide-react';
 import { useServices, useDoctors } from '@/lib/remote';
 import { serviceMessage, waLink } from '@/lib/whatsapp';
 import { track } from '@/lib/analytics';
@@ -41,6 +42,11 @@ export function ServicesClient() {
               {s.nameEn && <p className="text-xs font-semibold uppercase tracking-wide text-muted">{s.nameEn}</p>}
               <p className="mt-2 flex-1 text-muted">{s.description}</p>
               {s.details && <p className="mt-2 whitespace-pre-line text-sm text-muted">{s.details}</p>}
+              {s.promo && (
+                <Link href={`/promosi/${s.promo}`} className="mt-3 inline-flex items-center gap-1 self-start text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
+                  Lihat harga & promosi <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+              )}
               <a href={waLink(serviceMessage(s.name))} target="_blank" rel="noopener noreferrer" onClick={() => track('whatsapp_click', `service-${s.id}`)} className="btn-wa mt-5">
                 <WhatsAppIcon /> Tanya melalui WhatsApp
               </a>

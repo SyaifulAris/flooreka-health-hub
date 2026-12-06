@@ -10,6 +10,7 @@ import { HEALTH_FACTS } from '@/content/games';
 import { CLINIC } from '@/lib/clinic';
 import { waLink } from '@/lib/whatsapp';
 import { usePromotions, useWaitingSlides, useExtraTips } from '@/lib/remote';
+import { activePromotions } from '@/content/promotions';
 import { LiveClock } from '../layout/LiveClock';
 import { OpenStatusBadge } from '../layout/OpenStatus';
 
@@ -34,7 +35,8 @@ function useQR(text: string) {
 }
 
 export function WaitingDisplay() {
-  const { data: promos } = usePromotions();
+  const staticPromos = useMemo(() => activePromotions(), []);
+  const { data: promos } = usePromotions(staticPromos);
   const { data: custom } = useWaitingSlides();
   const { data: extraTips } = useExtraTips();
   const [i, setI] = useState(0);
@@ -57,7 +59,7 @@ export function WaitingDisplay() {
       ...pick(tips, 4).map((t) => ({ kind: 'tip' as const, text: t.text, theme: t.theme })),
       ...pick(MYTHS, 2).map((m) => ({ kind: 'myth' as const, ...m })),
       ...pick(HEALTH_FACTS, 2).map((f) => ({ kind: 'fact' as const, text: f })),
-      ...promos.map((p) => ({ kind: 'promo' as const, title: p.title, body: p.description, image: p.poster_url })),
+      ...promos.map((p) => ({ kind: 'promo' as const, title: p.title, body: p.description, image: p.poster_url || p.posters?.[0]?.src })),
       ...custom.map((c) => ({ kind: 'custom' as const, title: c.title, body: c.body, image: c.image_url, secs: c.duration_sec })),
     ];
     // selang-seli: elak kuiz berturut-turut

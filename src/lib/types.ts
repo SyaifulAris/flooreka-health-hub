@@ -11,6 +11,8 @@ export type ServiceItem = {
   details?: string;
   image_url?: string | null;
   confirmed: boolean;
+  /** Slug promosi berkaitan (src/content/promotions.ts) */
+  promo?: string;
 };
 
 export type DoctorItem = { id: string; name: string; title?: string; qualifications?: string; photo_url?: string | null };
@@ -70,6 +72,10 @@ export type NewsItem = {
   emergency?: boolean;
 };
 
+export type PromoPrice = { label: string; price: number; was?: number };
+export type PromoPriceGroup = { title?: string; items: PromoPrice[] };
+export type PromoPoster = { src: string; jpg?: string; width: number; height: number; alt: string };
+
 export type Promotion = {
   id: string;
   title: string;
@@ -80,4 +86,17 @@ export type Promotion = {
   end_date?: string | null;
   whatsapp_message?: string | null;
   active: boolean;
+  sort?: number;
+  // Medan tambahan untuk promosi statik (src/content/promotions.ts)
+  slug?: string;
+  summary?: string;
+  priceGroups?: PromoPriceGroup[];
+  excludesConsultation?: boolean;
+  includes?: { title: string; items: string[] }[];
+  about?: string[];
+  emergency?: boolean;
+  posters?: PromoPoster[];
+  related?: { href: string; label: string }[];
+  keywords?: string[];
+  kkliu?: string;
 };

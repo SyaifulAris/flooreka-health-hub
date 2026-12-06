@@ -163,7 +163,7 @@ create table if not exists public.promotions (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(title) between 3 and 150),
   description text check (char_length(description) <= 2000),
-  type text not null default 'lain' check (type in ('pakej','saringan','vaksinasi','kempen','waktu','cuti','komuniti','lain')),
+  type text not null default 'lain' check (type in ('pakej','ujian','saringan','vaksinasi','kempen','waktu','cuti','komuniti','lain')),
   poster_url text check (poster_url is null or poster_url ~ '^https://'),
   start_date date,
   end_date date,
@@ -174,6 +174,9 @@ create table if not exists public.promotions (
   updated_at timestamptz not null default now(),
   check (end_date is null or start_date is null or end_date >= start_date)
 );
+-- Kemas kini kekangan jenis untuk pangkalan data sedia ada (tambah 'ujian')
+alter table public.promotions drop constraint if exists promotions_type_check;
+alter table public.promotions add constraint promotions_type_check check (type in ('pakej','ujian','saringan','vaksinasi','kempen','waktu','cuti','komuniti','lain'));
 alter table public.promotions enable row level security;
 drop trigger if exists trg_promotions_updated on public.promotions;
 create trigger trg_promotions_updated before update on public.promotions for each row execute function public.set_updated_at();

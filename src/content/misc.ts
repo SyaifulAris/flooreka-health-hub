@@ -33,7 +33,7 @@ export const MYTHS: Myth[] = [
 
 /* ================================== FAQ ================================== */
 export const FAQ: { q: string; a: string }[] = [
-  { q: 'Apakah waktu operasi Poliklinik Flooreka Teras Jernang?', a: 'Waktu operasi terkini dipaparkan di bahagian atas laman web dan di halaman Hubungi Kami setelah ditetapkan oleh pihak klinik. Untuk pengesahan, sila hubungi klinik melalui WhatsApp atau telefon di 011-5338 8984.' },
+  { q: 'Apakah waktu operasi Poliklinik Flooreka Teras Jernang?', a: 'Poliklinik Flooreka Teras Jernang dibuka setiap hari, 9.00 pagi hingga 10.00 malam. Waktu pada cuti umum mungkin berbeza; untuk pengesahan, sila hubungi klinik melalui WhatsApp atau telefon di 011-5338 8984.' },
   { q: 'Di manakah lokasi klinik?', a: 'Poliklinik Flooreka Teras Jernang terletak di No. 43 (GF), Jalan Jernang Jaya 1, Taman Jernang Jaya, 43000 Kajang, Selangor. Anda boleh menggunakan butang Google Maps atau Waze di halaman Hubungi Kami.' },
   { q: 'Bagaimanakah cara membuat pertanyaan atau temu janji?', a: 'Tekan butang WhatsApp di mana-mana halaman dan pilih jenis pertanyaan. Mesej akan disediakan secara automatik untuk dihantar kepada klinik.' },
   { q: 'Apakah yang perlu saya bawa ketika datang ke klinik?', a: 'Secara umum, bawa dokumen pengenalan diri, senarai atau bungkusan ubat yang sedang diambil, buku rekod kesihatan (contohnya buku rekod kesihatan kanak-kanak atau buku antenatal) dan keputusan ujian terdahulu jika ada.' },

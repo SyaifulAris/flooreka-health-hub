@@ -5,7 +5,7 @@ import { ServicesClient } from '@/components/pages/ServicesClient';
 
 export const metadata = pageMeta({
   title: 'Perkhidmatan Klinik',
-  description: 'Perkhidmatan Poliklinik Flooreka Teras Jernang, Taman Jernang Jaya, Kajang. Hubungi klinik melalui WhatsApp untuk pertanyaan perkhidmatan.',
+  description: 'Perkhidmatan Poliklinik Flooreka Teras Jernang, Kajang: pemeriksaan kesihatan & ujian darah, vaksinasi termasuk vaksin umrah/haji, ECG, ultrasound kehamilan, Pap smear, ujian HIV, ujian alahan dan program pengurusan berat badan.',
   path: '/perkhidmatan',
 });
 
