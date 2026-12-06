@@ -7,15 +7,22 @@
 create extension if not exists pgcrypto;
 
 -- -----------------------------------------------------------------------------
--- 1. PROFIL & PERANAN (admin / editor)
+-- 1. PROFIL, PERANAN & JEMPUTAN KAKITANGAN
+--    superadmin : semua kuasa + urus pengguna, peranan & jemputan
+--    admin      : doktor penyemak – terbit kandungan kesihatan + urus maklumat klinik
+--    pendaftar  : kaunter – promosi & pengumuman, waktu operasi, perkhidmatan,
+--                 doktor, slaid ruang menunggu; boleh sedia DRAF kandungan kesihatan
+--    editor     : sedia draf kandungan kesihatan sahaja
 -- -----------------------------------------------------------------------------
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   email text,
   full_name text,
-  role text check (role in ('admin', 'editor')),       -- NULL = tiada akses
+  role text,                                            -- NULL = tiada akses
   created_at timestamptz not null default now()
 );
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check check (role in ('superadmin', 'admin', 'pendaftar', 'editor'));
 alter table public.profiles enable row level security;
 
 create or replace function public.app_role() returns text
@@ -23,21 +30,66 @@ language sql stable security definer set search_path = public as $$
   select role from public.profiles where id = auth.uid()
 $$;
 
+create or replace function public.is_superadmin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select role = 'superadmin' from public.profiles where id = auth.uid()), false)
+$$;
+
+-- admin = superadmin atau admin (doktor penyemak)
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
-  select coalesce((select role = 'admin' from public.profiles where id = auth.uid()), false)
+  select coalesce((select role in ('superadmin', 'admin') from public.profiles where id = auth.uid()), false)
+$$;
+
+-- pengurus maklumat klinik = superadmin, admin atau pendaftar
+create or replace function public.is_manager() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select role in ('superadmin', 'admin', 'pendaftar') from public.profiles where id = auth.uid()), false)
 $$;
 
 create or replace function public.is_staff() returns boolean
 language sql stable security definer set search_path = public as $$
-  select coalesce((select role in ('admin', 'editor') from public.profiles where id = auth.uid()), false)
+  select coalesce((select role in ('superadmin', 'admin', 'pendaftar', 'editor') from public.profiles where id = auth.uid()), false)
 $$;
 
--- Cipta profil secara automatik apabila pengguna baharu didaftarkan (tanpa akses).
+-- Jemputan: superadmin mencipta jemputan (emel + peranan); sistem menjana kod.
+-- Kakitangan mendaftar sendiri di /admin dengan emel yang sama + kod tersebut.
+create table if not exists public.staff_invites (
+  id uuid primary key default gen_random_uuid(),
+  email text check (email is null or email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),   -- NULL = sebarang emel (bootstrap sahaja)
+  full_name text check (char_length(full_name) <= 120),
+  role text not null check (role in ('superadmin', 'admin', 'pendaftar', 'editor')),
+  code text not null unique default upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10)),
+  expires_at timestamptz not null default now() + interval '7 days',
+  used_at timestamptz,
+  used_by uuid,
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now()
+);
+alter table public.staff_invites enable row level security;
+drop policy if exists "jemputan: superadmin" on public.staff_invites;
+create policy "jemputan: superadmin" on public.staff_invites for all to authenticated
+  using (public.is_superadmin()) with check (public.is_superadmin());
+
+-- Pendaftaran HANYA melalui jemputan yang sah (emel + kod, belum digunakan, belum tamat).
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare
+  v_code text := upper(btrim(coalesce(new.raw_user_meta_data ->> 'invite_code', '')));
+  v_inv public.staff_invites%rowtype;
 begin
-  insert into public.profiles (id, email) values (new.id, new.email) on conflict (id) do nothing;
+  select * into v_inv from public.staff_invites i
+   where i.code = v_code and i.used_at is null and i.expires_at > now()
+     and (i.email is null or lower(i.email) = lower(new.email))
+   limit 1
+   for update;
+  if v_inv.id is null then
+    raise exception 'INVITE_REQUIRED: Pendaftaran memerlukan jemputan yang sah.';
+  end if;
+  update public.staff_invites set used_at = now(), used_by = new.id where id = v_inv.id;
+  insert into public.profiles (id, email, full_name, role)
+  values (new.id, new.email, coalesce(nullif(btrim(v_inv.full_name), ''), nullif(btrim(new.raw_user_meta_data ->> 'full_name'), '')), v_inv.role)
+  on conflict (id) do update set role = excluded.role, full_name = coalesce(excluded.full_name, public.profiles.full_name);
   return new;
 end $$;
 
@@ -50,22 +102,41 @@ create policy "profil: baca sendiri atau admin" on public.profiles
   for select to authenticated using (id = auth.uid() or public.is_admin());
 
 drop policy if exists "profil: admin kemas kini" on public.profiles;
-create policy "profil: admin kemas kini" on public.profiles
-  for update to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "profil: superadmin kemas kini" on public.profiles;
+create policy "profil: superadmin kemas kini" on public.profiles
+  for update to authenticated using (public.is_superadmin()) with check (public.is_superadmin());
 
--- Halang admin daripada membuang peranan admin terakhir.
-create or replace function public.protect_last_admin() returns trigger
+-- Kekalkan sekurang-kurangnya seorang superadmin.
+drop trigger if exists trg_protect_last_admin on public.profiles;
+drop function if exists public.protect_last_admin();
+create or replace function public.protect_last_superadmin() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if old.role = 'admin' and coalesce(new.role, '') <> 'admin'
-     and (select count(*) from public.profiles where role = 'admin') <= 1 then
-    raise exception 'Sekurang-kurangnya seorang admin diperlukan.';
+  if old.role = 'superadmin' and (tg_op = 'DELETE' or coalesce(new.role, '') <> 'superadmin')
+     and (select count(*) from public.profiles where role = 'superadmin') <= 1 then
+    raise exception 'Sekurang-kurangnya seorang superadmin diperlukan.';
   end if;
-  return new;
+  return case when tg_op = 'DELETE' then old else new end;
 end $$;
-drop trigger if exists trg_protect_last_admin on public.profiles;
-create trigger trg_protect_last_admin before update on public.profiles
-  for each row execute function public.protect_last_admin();
+drop trigger if exists trg_protect_last_superadmin on public.profiles;
+create trigger trg_protect_last_superadmin before update or delete on public.profiles
+  for each row execute function public.protect_last_superadmin();
+
+-- Superadmin memadam akaun kakitangan (contoh: berhenti kerja atau lupa kata laluan
+-- – padam, kemudian hantar jemputan baharu).
+create or replace function public.admin_delete_user(target uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_superadmin() then
+    raise exception 'Tidak dibenarkan.';
+  end if;
+  if target = auth.uid() then
+    raise exception 'Anda tidak boleh memadam akaun sendiri.';
+  end if;
+  delete from auth.users where id = target;
+end $$;
+revoke all on function public.admin_delete_user(uuid) from public, anon;
+grant execute on function public.admin_delete_user(uuid) to authenticated;
 
 -- -----------------------------------------------------------------------------
 -- 2. FUNGSI UTILITI
@@ -100,7 +171,8 @@ create trigger trg_settings_updated before update on public.clinic_settings for 
 drop policy if exists "tetapan: baca awam" on public.clinic_settings;
 create policy "tetapan: baca awam" on public.clinic_settings for select using (true);
 drop policy if exists "tetapan: admin kemas kini" on public.clinic_settings;
-create policy "tetapan: admin kemas kini" on public.clinic_settings for update to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "tetapan: pengurus kemas kini" on public.clinic_settings;
+create policy "tetapan: pengurus kemas kini" on public.clinic_settings for update to authenticated using (public.is_manager()) with check (public.is_manager());
 
 -- -----------------------------------------------------------------------------
 -- 4. PERKHIDMATAN & DOKTOR
@@ -117,26 +189,17 @@ create table if not exists public.services (
   sort int not null default 0,
   updated_at timestamptz not null default now()
 );
+alter table public.services add column if not exists promo text check (promo is null or promo ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
 alter table public.services enable row level security;
 drop trigger if exists trg_services_updated on public.services;
 create trigger trg_services_updated before update on public.services for each row execute function public.set_updated_at();
 drop policy if exists "servis: baca" on public.services;
 create policy "servis: baca" on public.services for select using (confirmed or public.is_staff());
 drop policy if exists "servis: admin tulis" on public.services;
-create policy "servis: admin tulis" on public.services for all to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "servis: pengurus tulis" on public.services;
+create policy "servis: pengurus tulis" on public.services for all to authenticated using (public.is_manager()) with check (public.is_manager());
 
-insert into public.services (id, name, name_en, icon, description, sort) values
-  ('pesakit-luar', 'Rawatan Pesakit Luar', 'Outpatient Care', 'Stethoscope', 'Rawatan bagi penyakit lazim seperti demam, batuk, selesema dan masalah kesihatan harian.', 1),
-  ('pemeriksaan-kesihatan', 'Pemeriksaan Kesihatan', 'Health Screening', 'ClipboardCheck', 'Pemeriksaan kesihatan berkala untuk mengesan risiko penyakit lebih awal.', 2),
-  ('penyakit-kronik', 'Pengurusan Penyakit Kronik', 'Chronic Disease Care', 'HeartPulse', 'Susulan dan pemantauan bagi penyakit seperti diabetes, darah tinggi dan kolesterol tinggi.', 3),
-  ('vaksinasi', 'Vaksinasi', 'Vaccination', 'Syringe', 'Pemberian vaksin mengikut kelayakan dan saranan semasa.', 4),
-  ('kanak-kanak', 'Kesihatan Kanak-kanak', 'Child Health', 'Baby', 'Penjagaan kesihatan kanak-kanak termasuk pemantauan tumbesaran.', 5),
-  ('wanita', 'Kesihatan Wanita', 'Women''s Health', 'Flower2', 'Perkhidmatan berkaitan kesihatan wanita.', 6),
-  ('pemeriksaan-perubatan', 'Pemeriksaan Perubatan', 'Medical Examination', 'FileCheck2', 'Pemeriksaan perubatan untuk tujuan pekerjaan, pengajian atau keperluan lain.', 7),
-  ('ujian-makmal', 'Ujian Makmal', 'Laboratory Tests', 'FlaskConical', 'Ujian darah dan ujian makmal asas.', 8),
-  ('rawatan-luka', 'Rawatan Luka', 'Wound Care', 'Bandage', 'Pencucian dan pembalutan luka.', 9),
-  ('prosedur-kecil', 'Prosedur Kecil', 'Minor Procedures', 'Scissors', 'Prosedur kecil yang sesuai dijalankan di klinik.', 10)
-on conflict (id) do nothing;
+-- Data awal perkhidmatan, promosi & waktu operasi: lihat supabase/seed.sql
 
 create table if not exists public.doctors (
   id uuid primary key default gen_random_uuid(),
@@ -154,7 +217,8 @@ create trigger trg_doctors_updated before update on public.doctors for each row 
 drop policy if exists "doktor: baca" on public.doctors;
 create policy "doktor: baca" on public.doctors for select using (active or public.is_staff());
 drop policy if exists "doktor: admin tulis" on public.doctors;
-create policy "doktor: admin tulis" on public.doctors for all to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "doktor: pengurus tulis" on public.doctors;
+create policy "doktor: pengurus tulis" on public.doctors for all to authenticated using (public.is_manager()) with check (public.is_manager());
 
 -- -----------------------------------------------------------------------------
 -- 5. PROMOSI & PENGUMUMAN
@@ -163,7 +227,7 @@ create table if not exists public.promotions (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(title) between 3 and 150),
   description text check (char_length(description) <= 2000),
-  type text not null default 'lain' check (type in ('pakej','ujian','saringan','vaksinasi','kempen','waktu','cuti','komuniti','lain')),
+  type text not null default 'lain',
   poster_url text check (poster_url is null or poster_url ~ '^https://'),
   start_date date,
   end_date date,
@@ -174,9 +238,22 @@ create table if not exists public.promotions (
   updated_at timestamptz not null default now(),
   check (end_date is null or start_date is null or end_date >= start_date)
 );
--- Kemas kini kekangan jenis untuk pangkalan data sedia ada (tambah 'ujian')
 alter table public.promotions drop constraint if exists promotions_type_check;
-alter table public.promotions add constraint promotions_type_check check (type in ('pakej','ujian','saringan','vaksinasi','kempen','waktu','cuti','komuniti','lain'));
+alter table public.promotions add constraint promotions_type_check check (type in ('pakej','ujian','saringan','vaksinasi','program','kempen','waktu','cuti','komuniti','lain'));
+-- Medan halaman butiran promosi (/promosi/<slug>)
+alter table public.promotions
+  add column if not exists slug text unique check (slug is null or (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(slug) <= 80)),
+  add column if not exists summary text check (char_length(summary) <= 600),
+  add column if not exists prices text check (char_length(prices) <= 2000),          -- "Nama | harga | harga asal", "# Kumpulan"
+  add column if not exists excludes_consultation boolean not null default false,
+  add column if not exists includes text check (char_length(includes) <= 4000),      -- "# Kumpulan" + satu item setiap baris
+  add column if not exists about text[] not null default '{}',
+  add column if not exists emergency boolean not null default false,
+  add column if not exists related text[] not null default '{}',                     -- "Label | /pautan"
+  add column if not exists keywords text[] not null default '{}',
+  add column if not exists poster2_url text check (poster2_url is null or poster2_url ~ '^https://'),
+  add column if not exists poster_alt text check (char_length(poster_alt) <= 300),
+  add column if not exists kkliu text check (char_length(kkliu) <= 40);
 alter table public.promotions enable row level security;
 drop trigger if exists trg_promotions_updated on public.promotions;
 create trigger trg_promotions_updated before update on public.promotions for each row execute function public.set_updated_at();
@@ -186,7 +263,8 @@ create policy "promosi: baca" on public.promotions for select using (
   or public.is_staff()
 );
 drop policy if exists "promosi: admin tulis" on public.promotions;
-create policy "promosi: admin tulis" on public.promotions for all to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "promosi: pengurus tulis" on public.promotions;
+create policy "promosi: pengurus tulis" on public.promotions for all to authenticated using (public.is_manager()) with check (public.is_manager());
 
 -- -----------------------------------------------------------------------------
 -- 6. KANDUNGAN DENGAN ALIRAN KERJA DRAF → SEMAKAN → TERBIT
@@ -380,11 +458,14 @@ create policy "media: staf muat naik" on storage.objects for insert to authentic
 drop policy if exists "media: staf kemas kini" on storage.objects;
 create policy "media: staf kemas kini" on storage.objects for update to authenticated using (bucket_id = 'media' and public.is_staff());
 drop policy if exists "media: admin padam" on storage.objects;
-create policy "media: admin padam" on storage.objects for delete to authenticated using (bucket_id = 'media' and public.is_admin());
+drop policy if exists "media: pengurus padam" on storage.objects;
+create policy "media: pengurus padam" on storage.objects for delete to authenticated using (bucket_id = 'media' and public.is_manager());
 
 -- -----------------------------------------------------------------------------
--- 10. ADMIN PERTAMA
---   1) Supabase > Authentication > Users > "Add user" (emel + kata laluan kuat)
---   2) Jalankan arahan di bawah dengan emel tersebut:
---      update public.profiles set role = 'admin', full_name = 'Nama Admin' where email = 'emel@contoh.com';
+-- 10. SUPERADMIN PERTAMA (sekali sahaja)
+--   1) Cipta jemputan bootstrap (kod dijana automatik):
+--        insert into public.staff_invites (email, role, full_name)
+--        values ('emel.anda@contoh.com', 'superadmin', 'Nama Anda') returning code;
+--   2) Buka /admin → "Daftar dengan kod jemputan" → isi emel, kata laluan & kod.
+--   3) Selepas itu, superadmin menjemput kakitangan lain melalui menu "Pengguna & Jemputan".
 -- -----------------------------------------------------------------------------

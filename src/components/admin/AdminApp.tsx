@@ -2,15 +2,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { LogOut, Lock, Loader2, LayoutDashboard, Clock, BarChart3, Users, AlertCircle, Plus, Trash2, Save, ExternalLink, Database, CheckCircle2 } from 'lucide-react';
+import { LogOut, Lock, Loader2, LayoutDashboard, Clock, BarChart3, Users, AlertCircle, Plus, Trash2, Save, ExternalLink, Database, CheckCircle2, UserPlus, KeyRound, Copy, Send, UserCog } from 'lucide-react';
 import { getSupabase, supabaseConfigured } from '@/lib/supabase';
 import { DAY_NAMES_MS } from '@/lib/clinic';
 import type { WeeklyHours } from '@/lib/types';
-import { RESOURCES } from './resources';
+import { RESOURCES, ROLE_LABEL, ROLE_HELP, isAdminRole, isManagerRole, type Role } from './resources';
+import { SITE_URL } from '@/lib/clinic';
 import { ResourceManager } from './ResourceManager';
 import { Icon } from '../ui/Icon';
 
-type Role = 'admin' | 'editor';
 type Profile = { id: string; email: string | null; full_name: string | null; role: Role | null };
 
 /* ------------------------------ Belum dikonfigurasi ------------------------------ */
@@ -34,35 +34,90 @@ function NotConfigured() {
 
 /* ------------------------------------- Log masuk ------------------------------------- */
 function Login({ sb }: { sb: SupabaseClient }) {
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [password2, setPassword2] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [fails, setFails] = useState(0);
   const [lockUntil, setLockUntil] = useState(0);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErr(null); setInfo(null);
     if (Date.now() < lockUntil) { setErr(`Terlalu banyak percubaan. Cuba lagi dalam ${Math.ceil((lockUntil - Date.now()) / 1000)} saat.`); return; }
-    setBusy(true); setErr(null);
-    const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+    if (mode === 'signup') {
+      if (password.length < 8) { setErr('Kata laluan mesti sekurang-kurangnya 8 aksara.'); return; }
+      if (password !== password2) { setErr('Pengesahan kata laluan tidak sepadan.'); return; }
+      if (!code.trim()) { setErr('Sila masukkan kod jemputan.'); return; }
+    }
+    setBusy(true);
+    if (mode === 'login') {
+      const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+      setBusy(false);
+      if (error) {
+        const f = fails + 1;
+        setFails(f);
+        if (f >= 5) setLockUntil(Date.now() + 60_000 * Math.min(10, f - 4));
+        setErr('Emel atau kata laluan tidak sah.');
+      }
+      return;
+    }
+    const { data, error } = await sb.auth.signUp({
+      email: email.trim(),
+      password,
+      options: { data: { invite_code: code.trim().toUpperCase(), full_name: fullName.trim() } },
+    });
     setBusy(false);
     if (error) {
       const f = fails + 1;
       setFails(f);
-      if (f >= 5) { setLockUntil(Date.now() + 60_000 * Math.min(10, f - 4)); }
-      setErr('Emel atau kata laluan tidak sah.');
+      if (f >= 5) setLockUntil(Date.now() + 60_000 * Math.min(10, f - 4));
+      if (/already|registered|exists/i.test(error.message)) setErr('Emel ini sudah berdaftar. Sila log masuk.');
+      else if (/database error|invite/i.test(error.message)) setErr('Kod jemputan tidak sah, telah digunakan atau telah tamat, atau emel tidak sepadan dengan jemputan. Minta superadmin menyemak jemputan anda.');
+      else if (/password/i.test(error.message)) setErr('Kata laluan terlalu lemah. Gunakan sekurang-kurangnya 8 aksara dengan gabungan huruf dan nombor.');
+      else setErr(error.message);
+      return;
     }
+    if (!data.session) setInfo('Pendaftaran berjaya. Sila semak emel anda untuk pengesahan, kemudian log masuk.');
   };
+  const tab = (m: 'login' | 'signup', label: string) => (
+    <button type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setErr(null); setInfo(null); }}
+      className={`flex-1 rounded-xl px-3 py-2 text-sm font-semibold ${mode === m ? 'bg-white shadow-soft dark:bg-ink-800' : 'text-muted'}`}>{label}</button>
+  );
   return (
     <form onSubmit={submit} className="card mx-auto max-w-md p-8" aria-labelledby="login-h">
-      <span className="icon-tile bg-brand-50 text-brand-600 dark:bg-brand-900"><Lock className="h-6 w-6" aria-hidden /></span>
+      <span className="icon-tile bg-brand-50 text-brand-600 dark:bg-brand-900">{mode === 'login' ? <Lock className="h-6 w-6" aria-hidden /> : <UserPlus className="h-6 w-6" aria-hidden />}</span>
       <h1 id="login-h" className="mt-4 text-2xl">Portal Kakitangan</h1>
       <p className="text-sm text-muted">Untuk kakitangan Poliklinik Flooreka Teras Jernang yang diberi kuasa sahaja.</p>
-      <label className="mt-6 block"><span className="label">Emel</span><input type="email" className="input" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-      <label className="mt-4 block"><span className="label">Kata laluan</span><input type="password" className="input" autoComplete="current-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+      <div className="mt-5 flex gap-1 rounded-2xl bg-ink-100 p-1 dark:bg-ink-900" role="tablist" aria-label="Pilihan">
+        {tab('login', 'Log masuk')}
+        {tab('signup', 'Daftar (kod jemputan)')}
+      </div>
+      {mode === 'signup' && (
+        <>
+          <p className="mt-4 rounded-2xl bg-brand-50 p-3 text-sm text-brand-900 dark:bg-brand-950 dark:text-brand-100">Gunakan emel dan kod jemputan yang diberikan oleh superadmin klinik.</p>
+          <label className="mt-4 block"><span className="label">Nama penuh</span><input className="input" autoComplete="name" maxLength={120} value={fullName} onChange={(e) => setFullName(e.target.value)} /></label>
+        </>
+      )}
+      <label className="mt-4 block"><span className="label">Emel</span><input type="email" className="input" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+      <label className="mt-4 block"><span className="label">Kata laluan</span><input type="password" className="input" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+      {mode === 'signup' && (
+        <>
+          <label className="mt-4 block"><span className="label">Sahkan kata laluan</span><input type="password" className="input" autoComplete="new-password" required minLength={8} value={password2} onChange={(e) => setPassword2(e.target.value)} /></label>
+          <label className="mt-4 block"><span className="label">Kod jemputan</span><input className="input font-mono uppercase tracking-widest" autoComplete="one-time-code" required maxLength={20} value={code} onChange={(e) => setCode(e.target.value)} /></label>
+        </>
+      )}
       {err && <p className="mt-4 flex gap-2 text-sm text-rose-600" role="alert"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {err}</p>}
-      <button className="btn-primary mt-6 w-full" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Lock className="h-4 w-4" aria-hidden />} Log masuk</button>
-      <p className="mt-4 text-xs text-muted">Lupa kata laluan? Minta admin menetapkan semula melalui Supabase.</p>
+      {info && <p className="mt-4 flex gap-2 text-sm text-emerald-700 dark:text-emerald-300" role="status"><CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden /> {info}</p>}
+      <button className="btn-primary mt-6 w-full" disabled={busy}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : mode === 'login' ? <Lock className="h-4 w-4" aria-hidden /> : <UserPlus className="h-4 w-4" aria-hidden />}
+        {mode === 'login' ? 'Log masuk' : 'Daftar akaun'}
+      </button>
+      <p className="mt-4 text-xs text-muted">Lupa kata laluan? Minta superadmin klinik menetapkan semula akses anda (padam akaun & hantar jemputan baharu).</p>
     </form>
   );
 }
@@ -95,10 +150,10 @@ function SettingsEditor({ sb, role }: { sb: SupabaseClient; role: Role }) {
       operating_hours: clear ? null : hours, hours_note: note.trim() || null, emergency_banner: banner.trim() || null, emergency_active: bannerOn && !!banner.trim(),
     }).eq('id', 1);
     setBusy(false);
-    if (error) setMsg({ ok: false, text: /row-level/i.test(error.message) ? 'Hanya admin boleh mengemas kini tetapan.' : error.message });
+    if (error) setMsg({ ok: false, text: /row-level/i.test(error.message) ? 'Hanya pendaftar, admin atau superadmin boleh mengemas kini tetapan.' : error.message });
     else { setMsg({ ok: true, text: 'Tetapan disimpan. Laman web dikemas kini serta-merta.' }); if (clear) { setHours({}); setConfigured(false); } else setConfigured(true); }
   };
-  const disabled = role !== 'admin';
+  const disabled = !isManagerRole(role);
   return (
     <div className="space-y-6">
       <div className="card p-6">
@@ -214,32 +269,171 @@ function Stats({ sb }: { sb: SupabaseClient }) {
 }
 
 /* ------------------------------------- Pengguna ------------------------------------- */
+type Invite = { id: string; email: string | null; full_name: string | null; role: Role; code: string; expires_at: string; used_at: string | null };
+const ROLES: Role[] = ['pendaftar', 'admin', 'editor', 'superadmin'];
+const fmtDT = (iso: string) => new Date(iso).toLocaleString('ms-MY', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+function inviteText(inv: Invite) {
+  return `Jemputan Portal Kakitangan Poliklinik Flooreka Teras Jernang\n\n1. Buka ${SITE_URL}/admin\n2. Pilih "Daftar (kod jemputan)"\n3. Emel: ${inv.email || '(emel anda)'}\n4. Kod jemputan: ${inv.code}\n5. Cipta kata laluan anda sendiri (sekurang-kurangnya 8 aksara)\n\nKod sah sehingga ${fmtDT(inv.expires_at)} dan hanya boleh digunakan sekali.`;
+}
+
 function UsersAdmin({ sb, me }: { sb: SupabaseClient; me: string }) {
   const [rows, setRows] = useState<Profile[]>([]);
-  const [msg, setMsg] = useState<string | null>(null);
-  const load = useCallback(() => { sb.from('profiles').select('id,email,full_name,role').order('created_at').then(({ data }) => setRows((data as Profile[]) || [])); }, [sb]);
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [form, setForm] = useState<{ full_name: string; email: string; role: Role }>({ full_name: '', email: '', role: 'pendaftar' });
+  const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState<Invite | null>(null);
+  const [confirmDel, setConfirmDel] = useState<Profile | null>(null);
+  const load = useCallback(() => {
+    sb.from('profiles').select('id,email,full_name,role').order('created_at').then(({ data }) => setRows((data as Profile[]) || []));
+    sb.from('staff_invites').select('id,email,full_name,role,code,expires_at,used_at').is('used_at', null).order('created_at', { ascending: false }).then(({ data }) => setInvites((data as Invite[]) || []));
+  }, [sb]);
   useEffect(load, [load]);
   const setRole = async (id: string, role: string) => {
     const { error } = await sb.from('profiles').update({ role: role || null }).eq('id', id);
-    setMsg(error ? error.message : 'Peranan dikemas kini.');
+    setMsg(error ? { ok: false, text: /superadmin diperlukan/i.test(error.message) ? 'Sekurang-kurangnya seorang superadmin diperlukan.' : error.message } : { ok: true, text: 'Peranan dikemas kini.' });
     load();
   };
+  const invite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) { setMsg({ ok: false, text: 'Sila masukkan emel yang sah.' }); return; }
+    setBusy(true); setMsg(null);
+    const { data, error } = await sb.from('staff_invites').insert({ email: form.email.trim().toLowerCase(), full_name: form.full_name.trim() || null, role: form.role }).select('id,email,full_name,role,code,expires_at,used_at').single();
+    setBusy(false);
+    if (error) { setMsg({ ok: false, text: error.message }); return; }
+    setCreated(data as Invite);
+    setForm({ full_name: '', email: '', role: 'pendaftar' });
+    load();
+  };
+  const delInvite = async (id: string) => { await sb.from('staff_invites').delete().eq('id', id); if (created?.id === id) setCreated(null); load(); };
+  const delUser = async () => {
+    if (!confirmDel) return;
+    const { error } = await sb.rpc('admin_delete_user', { target: confirmDel.id });
+    setMsg(error ? { ok: false, text: /superadmin diperlukan/i.test(error.message) ? 'Sekurang-kurangnya seorang superadmin diperlukan.' : error.message } : { ok: true, text: `Akaun ${confirmDel.email} telah dipadam.` });
+    setConfirmDel(null);
+    load();
+  };
+  const copy = async (t: string) => { try { await navigator.clipboard.writeText(t); setMsg({ ok: true, text: 'Maklumat jemputan disalin.' }); } catch { setMsg({ ok: false, text: 'Tidak dapat menyalin. Sila salin secara manual.' }); } };
   return (
-    <div className="space-y-4">
-      <p className="rounded-2xl bg-brand-50 p-4 text-sm text-brand-900 dark:bg-brand-950 dark:text-brand-100">
-        Untuk menambah kakitangan: Supabase → Authentication → Users → <strong>Add user</strong> (atau Invite). Pengguna baharu muncul di sini tanpa akses; tetapkan peranan <strong>Editor</strong> (sedia draf) atau <strong>Admin</strong> (terbit & tetapan).
-      </p>
-      {msg && <p className="text-sm text-muted" role="status">{msg}</p>}
-      <ul className="divide-y overflow-hidden rounded-3xl border border-line divide-[rgb(var(--line))]">
-        {rows.map((p) => (
-          <li key={p.id} className="flex flex-col gap-2 bg-[rgb(var(--surface))] p-4 sm:flex-row sm:items-center">
-            <div className="flex-1"><p className="font-semibold">{p.full_name || p.email}</p><p className="text-sm text-muted">{p.email}</p></div>
-            <select className="input w-auto" value={p.role || ''} disabled={p.id === me} onChange={(e) => setRole(p.id, e.target.value)} aria-label={`Peranan ${p.email}`}>
-              <option value="">Tiada akses</option><option value="editor">Editor</option><option value="admin">Admin</option>
+    <div className="space-y-6">
+      <form onSubmit={invite} className="card p-6" aria-labelledby="jemput-h">
+        <h2 id="jemput-h" className="flex items-center gap-2 text-xl"><UserPlus className="h-5 w-5 text-brand-600" aria-hidden /> Jemput kakitangan</h2>
+        <p className="mt-1 text-sm text-muted">Sistem menjana kod jemputan (sah 7 hari, sekali guna). Kakitangan mendaftar sendiri di /admin dengan emel yang sama dan mencipta kata laluan mereka sendiri.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <label className="block"><span className="label">Nama</span><input className="input" maxLength={120} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></label>
+          <label className="block"><span className="label">Emel *</span><input type="email" className="input" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
+          <label className="block"><span className="label">Peranan</span>
+            <select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
+              {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
             </select>
-          </li>
-        ))}
-      </ul>
+          </label>
+        </div>
+        <p className="mt-2 text-xs text-muted">{ROLE_HELP[form.role]}</p>
+        <button className="btn-primary mt-4" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />} Cipta jemputan</button>
+        {created && (
+          <div className="mt-5 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-100" role="status">
+            <p className="font-bold">Jemputan dicipta untuk {created.email}</p>
+            <p className="mt-1">Kod jemputan: <span className="rounded-lg bg-white px-2 py-0.5 font-mono text-lg font-bold tracking-widest text-ink-900">{created.code}</span></p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className="btn-soft min-h-[40px] px-3 py-2 text-sm" onClick={() => copy(inviteText(created))}><Copy className="h-4 w-4" aria-hidden /> Salin arahan</button>
+              <a className="btn-wa min-h-[40px] px-3 py-2 text-sm" href={`https://wa.me/?text=${encodeURIComponent(inviteText(created))}`} target="_blank" rel="noopener noreferrer"><Send className="h-4 w-4" aria-hidden /> Kongsi melalui WhatsApp</a>
+            </div>
+          </div>
+        )}
+      </form>
+
+      {msg && <p className={`flex gap-2 rounded-2xl p-3 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : 'bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-200'}`} role="status">{msg.ok ? <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden /> : <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />} {msg.text}</p>}
+
+      {invites.length > 0 && (
+        <section aria-labelledby="pending-h">
+          <h2 id="pending-h" className="mb-3 text-xl">Jemputan belum digunakan</h2>
+          <ul className="divide-y overflow-hidden rounded-3xl border border-line divide-[rgb(var(--line))]">
+            {invites.map((i) => {
+              const expired = new Date(i.expires_at) < new Date();
+              return (
+                <li key={i.id} className="flex flex-col gap-2 bg-[rgb(var(--surface))] p-4 sm:flex-row sm:items-center">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{i.full_name || i.email || 'Jemputan'} <span className="text-sm font-normal text-muted">· {ROLE_LABEL[i.role]}</span></p>
+                    <p className="text-sm text-muted">{i.email} · Kod <span className="font-mono font-bold">{i.code}</span> · {expired ? <span className="text-rose-600">tamat</span> : `sah hingga ${fmtDT(i.expires_at)}`}</p>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    {!expired && <button className="btn-soft min-h-[40px] px-3 py-2 text-sm" onClick={() => copy(inviteText(i))}><Copy className="h-4 w-4" aria-hidden /> Salin</button>}
+                    <button className="btn-ghost min-h-[40px] px-3 py-2 text-sm text-rose-600" onClick={() => delInvite(i.id)} aria-label={`Batal jemputan ${i.email}`}><Trash2 className="h-4 w-4" aria-hidden /></button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      <section aria-labelledby="users-h">
+        <h2 id="users-h" className="mb-3 text-xl">Kakitangan berdaftar</h2>
+        <ul className="divide-y overflow-hidden rounded-3xl border border-line divide-[rgb(var(--line))]">
+          {rows.map((p) => (
+            <li key={p.id} className="flex flex-col gap-2 bg-[rgb(var(--surface))] p-4 sm:flex-row sm:items-center">
+              <div className="min-w-0 flex-1"><p className="font-semibold">{p.full_name || p.email}{p.id === me && <span className="chip ml-2 bg-brand-50 px-2 py-0 text-xs dark:bg-brand-900">Anda</span>}</p><p className="text-sm text-muted">{p.email}</p></div>
+              <select className="input w-auto" value={p.role || ''} disabled={p.id === me} onChange={(e) => setRole(p.id, e.target.value)} aria-label={`Peranan ${p.email}`}>
+                <option value="">Tiada akses</option>
+                {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+              </select>
+              {p.id !== me && <button className="btn-ghost min-h-[40px] px-3 py-2 text-sm text-rose-600" onClick={() => setConfirmDel(p)} aria-label={`Padam akaun ${p.email}`}><Trash2 className="h-4 w-4" aria-hidden /></button>}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-muted">Kakitangan lupa kata laluan: padam akaun, kemudian cipta jemputan baharu untuk emel yang sama.</p>
+      </section>
+
+      {confirmDel && (
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-ink-950/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="deluser-h">
+          <div className="card max-w-md p-6">
+            <h3 id="deluser-h" className="text-xl">Padam akaun ini?</h3>
+            <p className="mt-2 text-muted">Akaun {confirmDel.email} akan dipadam secara kekal dan tidak lagi boleh log masuk. Kandungan yang telah dicipta tidak terjejas.</p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button className="btn-ghost" onClick={() => setConfirmDel(null)}>Batal</button>
+              <button className="btn bg-rose-600 text-white hover:bg-rose-700" onClick={delUser}><Trash2 className="h-4 w-4" aria-hidden /> Padam akaun</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------- Akaun saya ------------------------------------- */
+function Account({ sb, profile }: { sb: SupabaseClient; profile: Profile & { role: Role } }) {
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pw.length < 8) { setMsg({ ok: false, text: 'Kata laluan mesti sekurang-kurangnya 8 aksara.' }); return; }
+    if (pw !== pw2) { setMsg({ ok: false, text: 'Pengesahan kata laluan tidak sepadan.' }); return; }
+    setBusy(true);
+    const { error } = await sb.auth.updateUser({ password: pw });
+    setBusy(false);
+    setMsg(error ? { ok: false, text: /same|different/i.test(error.message) ? 'Kata laluan baharu mesti berbeza daripada yang lama.' : error.message } : { ok: true, text: 'Kata laluan berjaya ditukar.' });
+    if (!error) { setPw(''); setPw2(''); }
+  };
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <div className="card p-6">
+        <h2 className="text-xl">Maklumat akaun</h2>
+        <dl className="mt-3 space-y-2 text-sm">
+          <div><dt className="text-muted">Nama</dt><dd className="font-semibold">{profile.full_name || '—'}</dd></div>
+          <div><dt className="text-muted">Emel</dt><dd className="font-semibold">{profile.email}</dd></div>
+          <div><dt className="text-muted">Peranan</dt><dd className="font-semibold">{ROLE_LABEL[profile.role]}</dd><dd className="text-muted">{ROLE_HELP[profile.role]}</dd></div>
+        </dl>
+      </div>
+      <form onSubmit={save} className="card p-6" aria-labelledby="pw-h">
+        <h2 id="pw-h" className="flex items-center gap-2 text-xl"><KeyRound className="h-5 w-5 text-brand-600" aria-hidden /> Tukar kata laluan</h2>
+        <label className="mt-4 block"><span className="label">Kata laluan baharu</span><input type="password" className="input" autoComplete="new-password" minLength={8} required value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+        <label className="mt-4 block"><span className="label">Sahkan kata laluan baharu</span><input type="password" className="input" autoComplete="new-password" minLength={8} required value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
+        {msg && <p className={`mt-4 flex gap-2 text-sm ${msg.ok ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600'}`} role="status">{msg.ok ? <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden /> : <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />} {msg.text}</p>}
+        <button className="btn-primary mt-5" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />} Simpan kata laluan</button>
+      </form>
     </div>
   );
 }
@@ -266,10 +460,11 @@ function Overview({ sb, role, go }: { sb: SupabaseClient; role: Role; go: (id: s
       <div className="card p-6">
         <h3 className="text-xl">Panduan ringkas</h3>
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-muted">
-          <li><strong>Waktu Operasi & Tetapan</strong> – kemas kini waktu operasi dan hebahan kecemasan{role !== 'admin' && ' (admin sahaja)'}.</li>
-          <li><strong>Promosi</strong> – tambah poster, tetapkan tarikh mula/tamat; promosi tamat disembunyikan secara automatik.</li>
-          <li><strong>Artikel, Hebahan, Kuiz, Tip</strong> – simpan sebagai Draf → Untuk Semakan → admin (doktor) menerbitkan.</li>
+          <li><strong>Promosi & Pengumuman</strong> – tambah poster, harga, tarikh mula/tamat, atau hebahan cuti umum; yang tamat disembunyikan secara automatik{!isManagerRole(role) && ' (pendaftar/admin sahaja)'}.</li>
+          <li><strong>Waktu Operasi & Tetapan</strong> – kemas kini waktu operasi dan hebahan kecemasan{!isManagerRole(role) && ' (pendaftar/admin sahaja)'}.</li>
+          <li><strong>Artikel, Hebahan Kesihatan, Kuiz, Tip</strong> – simpan sebagai Draf → Untuk Semakan → admin (doktor) menerbitkan.</li>
           <li><strong>Perkhidmatan</strong> – tandakan “Disahkan” hanya selepas pengesahan pihak klinik.</li>
+          {role === 'superadmin' && <li><strong>Pengguna & Jemputan</strong> – jemput pendaftar/kakitangan baharu dan urus peranan.</li>}
           <li>Panduan lengkap: <em>docs/MAINTENANCE.md</em>.</li>
         </ul>
       </div>
@@ -305,18 +500,24 @@ export default function AdminApp() {
       <div className="card mx-auto max-w-md p-8 text-center">
         <Lock className="mx-auto h-10 w-10 text-amber-500" aria-hidden />
         <h1 className="mt-3 text-2xl">Akaun belum diberi akses</h1>
-        <p className="mt-2 text-muted">Akaun {session.user.email} belum diberi peranan. Sila hubungi admin klinik.</p>
+        <p className="mt-2 text-muted">Akaun {session.user.email} belum diberi peranan. Sila hubungi superadmin klinik.</p>
         <button className="btn-ghost mt-6" onClick={() => sb.auth.signOut()}><LogOut className="h-4 w-4" aria-hidden /> Log keluar</button>
       </div>
     );
   }
   const role = profile.role;
+  const resNav = (id: string) => {
+    const r = RESOURCES.find((x) => x.id === id)!;
+    return { id: r.id, title: r.title, icon: <Icon name={r.icon} className="h-5 w-5" /> };
+  };
   const nav = [
     { id: 'ringkasan', title: 'Ringkasan', icon: <LayoutDashboard className="h-5 w-5" aria-hidden /> },
+    resNav('promosi'),
     { id: 'tetapan', title: 'Waktu Operasi & Tetapan', icon: <Clock className="h-5 w-5" aria-hidden /> },
-    ...RESOURCES.map((r) => ({ id: r.id, title: r.title, icon: <Icon name={r.icon} className="h-5 w-5" /> })),
+    ...['ruang-menunggu', 'perkhidmatan', 'doktor', 'artikel', 'hebahan', 'kuiz', 'tip'].map(resNav),
     { id: 'statistik', title: 'Statistik Penggunaan', icon: <BarChart3 className="h-5 w-5" aria-hidden /> },
-    ...(role === 'admin' ? [{ id: 'pengguna', title: 'Pengguna & Peranan', icon: <Users className="h-5 w-5" aria-hidden /> }] : []),
+    ...(role === 'superadmin' ? [{ id: 'pengguna', title: 'Pengguna & Jemputan', icon: <Users className="h-5 w-5" aria-hidden /> }] : []),
+    { id: 'akaun', title: 'Akaun Saya', icon: <UserCog className="h-5 w-5" aria-hidden /> },
   ];
   const res = RESOURCES.find((r) => r.id === section);
   const current = nav.find((n) => n.id === section)!;
@@ -325,7 +526,7 @@ export default function AdminApp() {
       <aside className="space-y-3 lg:sticky lg:top-28 lg:self-start">
         <div className="card p-4">
           <p className="truncate font-bold">{profile.full_name || profile.email}</p>
-          <p className="text-sm text-muted">{role === 'admin' ? 'Admin' : 'Editor'}</p>
+          <p className="text-sm text-muted">{ROLE_LABEL[role]}</p>
           <div className="mt-3 flex gap-2">
             <Link href="/" className="btn-ghost min-h-[40px] flex-1 px-3 py-2 text-sm" target="_blank"><ExternalLink className="h-4 w-4" aria-hidden /> Laman</Link>
             <button className="btn-ghost min-h-[40px] flex-1 px-3 py-2 text-sm" onClick={() => sb.auth.signOut()}><LogOut className="h-4 w-4" aria-hidden /> Keluar</button>
@@ -345,7 +546,8 @@ export default function AdminApp() {
         {section === 'ringkasan' && <Overview sb={sb} role={role} go={setSection} />}
         {section === 'tetapan' && <SettingsEditor sb={sb} role={role} />}
         {section === 'statistik' && <Stats sb={sb} />}
-        {section === 'pengguna' && role === 'admin' && <UsersAdmin sb={sb} me={profile.id} />}
+        {section === 'pengguna' && role === 'superadmin' && <UsersAdmin sb={sb} me={profile.id} />}
+        {section === 'akaun' && <Account sb={sb} profile={{ ...profile, role }} />}
         {res && <ResourceManager key={res.id} sb={sb} res={res} role={role} />}
       </section>
     </div>

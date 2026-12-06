@@ -74,10 +74,31 @@ Selepas sebarang perubahan kod: `npm run check:content && npm run build`, kemudi
 - Laman tidak boleh dibuka: semak status Vercel (vercel.com/dashboard) dan domain.
 - Admin tidak boleh log masuk: semak Supabase (projek percuma akan *pause* selepas 7 hari tanpa aktiviti – tekan **Restore** di papan pemuka Supabase). Laman awam tetap berfungsi menggunakan kandungan statik.
 
-## Promosi daripada poster (tanpa Supabase)
+## Portal kakitangan (/admin) – peranan
 
-1. Simpan poster dalam `public/promosi/` (WebP untuk paparan, JPG untuk pratonton media sosial).
-2. Tambah satu entri dalam `src/content/promotions.ts`: tajuk, harga (`priceGroups`), `excludesConsultation`, `start_date`/`end_date`, teks alt poster.
-3. Promosi hilang sendiri daripada senarai dan sitemap selepas `end_date` (halaman kekal dengan notis "telah tamat" dan `noindex`).
-4. Jangan iklankan ubat preskripsi (Racun Kumpulan B/C) kepada orang awam – Polisi Lembaga Iklan Ubat MAB 1/2025.
-5. Jika klinik memperoleh nombor kelulusan iklan (KKLIU), isi medan `kkliu` supaya dipaparkan pada halaman promosi.
+| Peranan | Boleh buat |
+|---|---|
+| **Superadmin** | Semua, termasuk jemput kakitangan, tukar peranan dan padam akaun |
+| **Admin** (doktor penyemak) | Terbit artikel/hebahan/kuiz/tip + semua kuasa pendaftar |
+| **Pendaftar** (kaunter) | Promosi & pengumuman (termasuk cuti umum), waktu operasi & hebahan kecemasan, perkhidmatan, doktor, slaid ruang menunggu; sedia DRAF kandungan kesihatan |
+| **Editor** | Sedia draf kandungan kesihatan sahaja |
+
+**Menambah kakitangan:** superadmin → *Pengguna & Jemputan* → isi nama, emel, peranan → *Cipta jemputan* → kongsi kod melalui WhatsApp.
+Kakitangan buka `/admin` (atau `/log-masuk`) → *Daftar (kod jemputan)* → emel yang sama + kod + kata laluan sendiri.
+Kod sah 7 hari dan sekali guna. Pendaftaran tanpa jemputan disekat oleh pangkalan data.
+
+**Lupa kata laluan:** superadmin padam akaun tersebut, kemudian cipta jemputan baharu untuk emel yang sama.
+Setiap pengguna boleh menukar kata laluan sendiri di *Akaun Saya*.
+
+## Promosi & pengumuman
+
+- Diurus di `/admin` → *Promosi & Pengumuman* (Supabase ialah sumber utama; perubahan kelihatan serta-merta di pelayar dan dalam masa ~1 minit untuk Google).
+- Harga: satu baris setiap item `Nama | harga | harga asal`; tajuk kumpulan bermula dengan `#`.
+- Promosi hilang sendiri selepas tarikh tamat; slug lama dialihkan ke `/promosi`.
+- Jangan iklankan ubat preskripsi (Racun Kumpulan B/C) kepada orang awam – Polisi Lembaga Iklan Ubat MAB 1/2025.
+- Isi medan KKLIU jika klinik memperoleh nombor kelulusan iklan.
+
+## Data sandaran statik
+
+`src/content/promotions.ts` dan `src/config/clinic-settings.ts` hanya digunakan jika Supabase tidak dapat dihubungi.
+Untuk menjana semula data awal pangkalan data: `npx tsx scripts/gen-seed.ts` → jalankan `supabase/seed.sql` (rekod sedia ada tidak ditimpa).

@@ -2,10 +2,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Plus, Pencil, Trash2, Search, X, Save, Upload, Loader2, AlertCircle } from 'lucide-react';
-import { STATUS_OPTS, type Field, type Resource, type Row } from './resources';
+import { STATUS_OPTS, isAdminRole, isManagerRole, type Field, type Resource, type Role, type Row } from './resources';
+import { invalidPriceLines } from '@/lib/promo-map';
 import { Modal } from '../games/kit';
 
-type Role = 'admin' | 'editor';
+const slugify = (t: string) =>
+  t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' dan ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70).replace(/-+$/, '');
 const STATUS_CHIP: Record<string, string> = {
   draft: 'bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-200',
   review: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200',
@@ -62,11 +64,21 @@ function validate(fields: Field[], form: Record<string, unknown>): string | null
     if (Number(form.answer) >= opts.length) return 'Sila pilih jawapan betul yang sah.';
   }
   if (form.start_date && form.end_date && String(form.end_date) < String(form.start_date)) return 'Tarikh tamat mesti selepas tarikh mula.';
+  if (typeof form.prices === 'string' && form.prices.trim()) {
+    const bad = invalidPriceLines(form.prices);
+    if (bad.length) return `Format harga tidak sah: "${bad[0]}". Gunakan: Nama | harga | harga asal (pilihan).`;
+  }
+  if (typeof form.related === 'string' && form.related.trim()) {
+    for (const line of form.related.split('\n').filter((l) => l.trim())) {
+      const [label, href] = line.split('|').map((x) => x.trim());
+      if (!label || !href || !/^\/[a-z0-9\-/]*$/i.test(href)) return `Bacaan berkaitan tidak sah: "${line}". Gunakan: Label | /pautan-dalaman`;
+    }
+  }
   return null;
 }
 
 function friendlyError(msg: string) {
-  if (/row-level security|permission denied|violates row-level/i.test(msg)) return 'Anda tidak mempunyai kebenaran untuk tindakan ini (contoh: hanya admin boleh menerbitkan atau menyunting kandungan yang telah diterbitkan).';
+  if (/row-level security|permission denied|violates row-level/i.test(msg)) return 'Anda tidak mempunyai kebenaran untuk tindakan ini (contoh: hanya admin/doktor boleh menerbitkan atau menyunting kandungan kesihatan yang telah diterbitkan).';
   if (/duplicate key/i.test(msg)) return 'Rekod dengan ID/slug yang sama sudah wujud.';
   if (/check constraint/i.test(msg)) return 'Sesetengah nilai tidak memenuhi syarat (panjang teks, format URL atau tarikh).';
   return msg;
@@ -83,8 +95,9 @@ export function ResourceManager({ sb, res, role }: { sb: SupabaseClient; res: Re
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDel, setConfirmDel] = useState<Row | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
-  const canWrite = role === 'admin' || !res.adminOnly;
-  const canDelete = role === 'admin';
+  const canWrite = res.access === 'manage' ? isManagerRole(role) : true;
+  const canDelete = res.access === 'workflow' ? isAdminRole(role) : res.access === 'manage' ? isManagerRole(role) : true;
+  const canPublish = isAdminRole(role);
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
@@ -119,12 +132,13 @@ export function ResourceManager({ sb, res, role }: { sb: SupabaseClient; res: Re
     if (!editing) return;
     const err = validate(res.fields, editing.form);
     if (err) { setFormError(err); return; }
-    if (res.workflow && editing.form.status === 'published' && role !== 'admin') { setFormError('Hanya admin boleh menerbitkan kandungan.'); return; }
+    if (res.workflow && editing.form.status === 'published' && !canPublish) { setFormError('Hanya admin (doktor penyemak) boleh menerbitkan kandungan kesihatan.'); return; }
     const payload: Record<string, unknown> = { ...(res.defaults?.kind ? { kind: res.defaults.kind } : {}) };
     res.fields.forEach((f) => {
       if (f.createOnly && !editing.isNew) return;
       payload[f.key] = fromForm(f, editing.form[f.key]);
     });
+    if (res.table === 'promotions' && !payload.slug && payload.title) payload.slug = slugify(String(payload.title)) || null;
     setSaving(true);
     const { error } = editing.isNew
       ? await sb.from(res.table).insert(payload)
@@ -172,7 +186,7 @@ export function ResourceManager({ sb, res, role }: { sb: SupabaseClient; res: Re
         control = <select id={id} className="input" value={String(v ?? '')} onChange={(e) => set(f.key, e.target.value)}><option value="">— Pilih —</option>{f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
         break;
       case 'status':
-        control = <select id={id} className="input" value={String(v ?? 'draft')} onChange={(e) => set(f.key, e.target.value)}>{STATUS_OPTS.filter((o) => role === 'admin' || o.value !== 'published').map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
+        control = <select id={id} className="input" value={String(v ?? 'draft')} onChange={(e) => set(f.key, e.target.value)}>{STATUS_OPTS.filter((o) => canPublish || o.value !== 'published').map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
         break;
       case 'answer': {
         const opts = String(editing.form.options || '').split('\n').filter((x) => x.trim());
@@ -234,7 +248,7 @@ export function ResourceManager({ sb, res, role }: { sb: SupabaseClient; res: Re
         )}
         {canWrite && <button className="btn-primary" onClick={openNew}><Plus className="h-4 w-4" aria-hidden /> Tambah</button>}
       </div>
-      {!canWrite && <p className="text-sm text-amber-700 dark:text-amber-300">Bahagian ini hanya boleh diubah oleh admin. Anda boleh melihat sahaja.</p>}
+      {!canWrite && <p className="text-sm text-amber-700 dark:text-amber-300">Bahagian ini diurus oleh pendaftar, admin atau superadmin. Anda boleh melihat sahaja.</p>}
       {error && <p className="flex gap-2 rounded-2xl bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-200"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</p>}
 
       {loading ? (

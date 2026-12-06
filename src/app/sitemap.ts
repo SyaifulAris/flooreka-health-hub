@@ -1,8 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { SITE_URL } from '@/lib/clinic';
-import { getAllArticles } from '@/lib/server-data';
+import { getAllArticles, getPromotions } from '@/lib/server-data';
 import { GAMES } from '@/content/games';
-import { activePromotions } from '@/content/promotions';
 
 export const revalidate = 3600;
 
@@ -14,10 +13,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ['/hebahan', 0.7, 'weekly'], ['/tip-harian', 0.6, 'daily'], ['/soalan-lazim', 0.6, 'monthly'], ['/ruang-menunggu', 0.4, 'monthly'],
     ['/pasang-aplikasi', 0.4, 'yearly'], ['/privasi', 0.2, 'yearly'], ['/penafian', 0.2, 'yearly'],
   ];
-  const articles = await getAllArticles();
+  const [articles, promos] = await Promise.all([getAllArticles(), getPromotions()]);
   return [
     ...statics.map(([p, priority, changeFrequency]) => ({ url: `${SITE_URL}${p}`, lastModified: now, changeFrequency, priority })),
-    ...activePromotions().filter((p) => p.slug).map((p) => ({ url: `${SITE_URL}/promosi/${p.slug}`, lastModified: now, changeFrequency: 'weekly' as const, priority: 0.7 })),
+    ...promos.filter((p) => p.slug).map((p) => ({ url: `${SITE_URL}/promosi/${p.slug}`, lastModified: now, changeFrequency: 'weekly' as const, priority: 0.7 })),
     ...GAMES.map((g) => ({ url: `${SITE_URL}/permainan/${g.slug}`, lastModified: now, changeFrequency: 'monthly' as const, priority: 0.6 })),
     ...articles.map((a) => ({ url: `${SITE_URL}/info-kesihatan/${a.slug}`, lastModified: new Date(a.lastReviewed), changeFrequency: 'monthly' as const, priority: 0.8 })),
   ];

@@ -1,28 +1,29 @@
-import { notFound } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { ArrowRight, BadgeInfo, BookOpen, ClipboardList, Info, Maximize2, Phone, Tag, TriangleAlert } from 'lucide-react';
 import { pageMeta, jsonLd } from '@/lib/seo';
 import { CLINIC, SITE_URL } from '@/lib/clinic';
 import { promoMessage, waLink } from '@/lib/whatsapp';
-import { STATIC_PROMOTIONS, activePromotions, getStaticPromotion, isPromoActive, fmtRM, allPrices, PROMO_TYPE_LABEL } from '@/content/promotions';
+import { isPromoActive, fmtRM, allPrices, PROMO_TYPE_LABEL } from '@/content/promotions';
+import { getPromotions, getPromotionBySlug } from '@/lib/server-data';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Disclaimer, EmergencyBox } from '@/components/ui/Notices';
 import { TrackedLink } from '@/components/ui/TrackedLink';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
-import { PromoValidity } from '@/components/home/PromoList';
+import { PromoTile, PromoValidity } from '@/components/home/PromoList';
 import { fmtDate } from '@/components/ui/format';
 
-export const revalidate = 3600;
-export const dynamicParams = false;
+export const revalidate = 60;
+export const dynamicParams = true;
 
-export function generateStaticParams() {
-  return STATIC_PROMOTIONS.filter((p) => p.slug).map((p) => ({ slug: p.slug! }));
+export async function generateStaticParams() {
+  return (await getPromotions()).filter((p) => p.slug).map((p) => ({ slug: p.slug! }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const p = getStaticPromotion(slug);
+  const p = await getPromotionBySlug(slug);
   if (!p) return { title: 'Promosi tidak ditemui', robots: { index: false } };
   const poster = p.posters?.[0];
   return pageMeta({
@@ -40,12 +41,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function PromoDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const p = getStaticPromotion(slug);
-  if (!p) notFound();
+  const p = await getPromotionBySlug(slug);
+  if (!p) redirect('/promosi');
   const active = isPromoActive(p);
   const url = `${SITE_URL}/promosi/${p.slug}`;
-  const others = activePromotions().filter((x) => x.id !== p.id && x.slug);
+  const others = (await getPromotions()).filter((x) => x.id !== p.id && x.slug);
   const wa = waLink(p.whatsapp_message || promoMessage(p.title));
+  const hasPrices = allPrices(p).length > 0;
 
   const serviceLd = {
     '@context': 'https://schema.org',
@@ -82,6 +84,7 @@ export default async function PromoDetailPage({ params }: { params: Promise<{ sl
       <div className="container-x grid gap-8 py-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
         {/* Poster */}
         <div className="space-y-5 lg:sticky lg:top-28">
+          {!p.posters?.length && <PromoTile p={p} className="card aspect-[4/3] rounded-3xl" />}
           {(p.posters || []).map((poster, i) => (
             <figure key={poster.src} className="card overflow-hidden">
               <a href={poster.jpg || poster.src} target="_blank" rel="noopener noreferrer" className="group relative block bg-gradient-to-br from-sunset-50 to-brand-50 dark:from-ink-900 dark:to-brand-950">
@@ -118,7 +121,7 @@ export default async function PromoDetailPage({ params }: { params: Promise<{ sl
 
           <section aria-labelledby="harga-h" className="card p-6 sm:p-7">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h2 id="harga-h" className="text-2xl">Harga</h2>
+              <h2 id="harga-h" className="text-2xl">{hasPrices ? 'Harga' : 'Pertanyaan & temu janji'}</h2>
               <span className="chip bg-sunset-50 text-sunset-700 dark:bg-sunset-700/20 dark:text-sunset-200">{PROMO_TYPE_LABEL[p.type] || p.type}</span>
             </div>
             <div className="space-y-5">
@@ -150,14 +153,15 @@ export default async function PromoDetailPage({ params }: { params: Promise<{ sl
                 </table>
               ))}
             </div>
-            <div className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm">
+            <div className={`space-y-1.5 text-sm ${hasPrices ? 'mt-4 border-t border-line pt-4' : ''}`}>
               {p.excludesConsultation && (
                 <p className="flex items-center gap-2 font-semibold">
                   <BadgeInfo className="h-4 w-4 shrink-0 text-brand-600" aria-hidden /> Harga tidak termasuk konsultasi doktor.
                 </p>
               )}
               <PromoValidity p={p} />
-              {!p.start_date && !p.end_date && <p className="text-muted">Tiada tarikh tamat dinyatakan. Harga tertakluk kepada pengesahan pihak klinik.</p>}
+              {!hasPrices && <p className="text-muted">Hubungi klinik melalui WhatsApp atau telefon untuk maklumat lanjut dan temu janji.</p>}
+              {hasPrices && !p.start_date && !p.end_date && <p className="text-muted">Tiada tarikh tamat dinyatakan. Harga tertakluk kepada pengesahan pihak klinik.</p>}
               {p.kkliu && <p className="text-muted">No. kelulusan iklan: {p.kkliu}</p>}
             </div>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">

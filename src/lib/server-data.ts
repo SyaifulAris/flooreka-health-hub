@@ -1,8 +1,44 @@
 import 'server-only';
 import { getServerSupabase } from './supabase';
 import { OPERATING_HOURS, OPERATING_HOURS_NOTE } from '@/config/clinic-settings';
-import type { Article, WeeklyHours } from './types';
+import type { Article, Promotion, WeeklyHours } from './types';
 import { ARTICLES } from '@/content/articles';
+import { activePromotions, getStaticPromotion, myToday } from '@/content/promotions';
+import { PROMO_COLUMNS, mapDbPromotion, type DbPromotion } from './promo-map';
+
+/**
+ * Promosi aktif untuk SSR/ISR. Jika Supabase dikonfigurasi, pangkalan data ialah
+ * sumber utama (diurus oleh pendaftar/admin di /admin). Fail statik hanya sandaran.
+ */
+export async function getPromotions(): Promise<Promotion[]> {
+  const sb = getServerSupabase();
+  if (sb) {
+    try {
+      const d = myToday();
+      const { data, error } = await sb
+        .from('promotions')
+        .select(PROMO_COLUMNS)
+        .eq('active', true)
+        .or(`start_date.is.null,start_date.lte.${d}`)
+        .or(`end_date.is.null,end_date.gte.${d}`)
+        .order('sort', { ascending: true })
+        .limit(60);
+      if (!error && data) return (data as unknown as DbPromotion[]).map(mapDbPromotion);
+    } catch {}
+  }
+  return activePromotions();
+}
+
+export async function getPromotionBySlug(slug: string): Promise<Promotion | null> {
+  const sb = getServerSupabase();
+  if (sb) {
+    try {
+      const { data, error } = await sb.from('promotions').select(PROMO_COLUMNS).eq('slug', slug).maybeSingle();
+      if (!error) return data ? mapDbPromotion(data as unknown as DbPromotion) : null;
+    } catch {}
+  }
+  return getStaticPromotion(slug);
+}
 
 /** Tetapan klinik untuk SSR/JSON-LD. Sandaran kepada fail konfigurasi. */
 export async function getServerClinicSettings(): Promise<{ hours: WeeklyHours | null; note: string | null }> {

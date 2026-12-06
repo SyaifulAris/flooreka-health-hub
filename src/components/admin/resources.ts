@@ -17,12 +17,37 @@ export type Field = {
   wide?: boolean;
 };
 export type Row = Record<string, unknown> & { id?: string | number };
+
+export type Role = 'superadmin' | 'admin' | 'pendaftar' | 'editor';
+export const ROLE_LABEL: Record<Role, string> = {
+  superadmin: 'Superadmin',
+  admin: 'Admin (doktor penyemak)',
+  pendaftar: 'Pendaftar (kaunter)',
+  editor: 'Editor (draf sahaja)',
+};
+export const ROLE_HELP: Record<Role, string> = {
+  superadmin: 'Semua kuasa, termasuk urus pengguna & jemputan.',
+  admin: 'Terbit kandungan kesihatan dan urus maklumat klinik.',
+  pendaftar: 'Promosi & pengumuman, waktu operasi, perkhidmatan, doktor, ruang menunggu; sedia draf kandungan.',
+  editor: 'Sedia draf kandungan kesihatan untuk disemak doktor.',
+};
+/** Boleh terbit kandungan kesihatan & padam */
+export const isAdminRole = (r: Role) => r === 'superadmin' || r === 'admin';
+/** Boleh urus maklumat klinik (promosi, pengumuman, waktu operasi, perkhidmatan, doktor) */
+export const isManagerRole = (r: Role) => r === 'superadmin' || r === 'admin' || r === 'pendaftar';
+
+/**
+ * manage   – superadmin/admin/pendaftar tulis & padam; editor lihat sahaja
+ * workflow – semua kakitangan sedia draf; admin terbit & padam
+ * staff    – semua kakitangan tulis & padam
+ */
+export type Access = 'manage' | 'workflow' | 'staff';
 export type Resource = {
   id: string;
   table: string;
   title: string;
   icon: string;
-  adminOnly?: boolean;
+  access: Access;
   workflow?: boolean;
   textId?: boolean;
   orderBy: { col: string; asc: boolean };
@@ -40,32 +65,44 @@ export const STATUS_OPTS = [
 ];
 
 const PROMO_TYPES = [
-  ['pakej', 'Pakej pemeriksaan kesihatan'], ['ujian', 'Pemeriksaan & ujian'], ['saringan', 'Program saringan kesihatan'], ['vaksinasi', 'Promosi vaksinasi'], ['kempen', 'Kempen kesihatan'],
+  ['pakej', 'Pakej pemeriksaan kesihatan'], ['ujian', 'Pemeriksaan & ujian'], ['saringan', 'Program saringan kesihatan'], ['vaksinasi', 'Promosi vaksinasi'], ['program', 'Program kesihatan'], ['kempen', 'Kempen kesihatan'],
   ['waktu', 'Perubahan waktu operasi'], ['cuti', 'Hebahan cuti umum'], ['komuniti', 'Program komuniti'], ['lain', 'Pengumuman lain'],
 ].map(([value, label]) => ({ value, label }));
 
 export const RESOURCES: Resource[] = [
   {
-    id: 'promosi', table: 'promotions', title: 'Promosi & Pengumuman', icon: 'Megaphone', adminOnly: true,
+    id: 'promosi', table: 'promotions', title: 'Promosi & Pengumuman', icon: 'Megaphone', access: 'manage',
     orderBy: { col: 'sort', asc: true },
-    intro: 'Promosi dipaparkan secara automatik antara tarikh mula dan tamat jika status Aktif. Jangan paparkan harga atau tawaran yang belum disahkan. Ubat preskripsi (Racun Kumpulan B/C) tidak boleh diiklankan kepada orang awam (Polisi LIU MAB 1/2025).',
+    intro: 'Promosi dan pengumuman klinik (termasuk cuti umum & perubahan waktu) dipaparkan secara automatik antara tarikh mula dan tamat jika Aktif, dan terus kelihatan di laman web. Masukkan hanya harga yang disahkan klinik. Ubat preskripsi (Racun Kumpulan B/C) TIDAK boleh diiklankan kepada orang awam (Polisi LIU MAB 1/2025).',
     fields: [
       { key: 'title', label: 'Tajuk', type: 'text', required: true, max: 150, wide: true },
       { key: 'type', label: 'Jenis', type: 'select', options: PROMO_TYPES, required: true },
-      { key: 'active', label: 'Aktif', type: 'bool' },
-      { key: 'description', label: 'Penerangan', type: 'textarea', max: 2000, wide: true },
+      { key: 'active', label: 'Aktif (dipaparkan)', type: 'bool' },
+      { key: 'description', label: 'Penerangan ringkas (kad & TV ruang menunggu)', type: 'textarea', required: true, max: 300, wide: true },
       { key: 'start_date', label: 'Tarikh mula', type: 'date', help: 'Kosongkan untuk serta-merta' },
       { key: 'end_date', label: 'Tarikh tamat', type: 'date', help: 'Kosongkan jika tiada tarikh tamat' },
-      { key: 'poster_url', label: 'Poster', type: 'image', wide: true },
+      { key: 'prices', label: 'Senarai harga (pilihan)', type: 'textarea', max: 2000, wide: true, help: 'Satu baris setiap item: Nama | harga | harga asal (pilihan). Contoh: "Pakej 51 ujian | 90 | 120". Tajuk kumpulan bermula dengan #, contoh: "# Pakej combo".' },
+      { key: 'excludes_consultation', label: 'Harga tidak termasuk konsultasi doktor', type: 'bool' },
+      { key: 'poster_url', label: 'Poster utama', type: 'image', wide: true },
+      { key: 'poster2_url', label: 'Poster kedua (pilihan)', type: 'image', wide: true },
+      { key: 'poster_alt', label: 'Penerangan poster untuk pembaca skrin (pilihan)', type: 'text', max: 300, wide: true },
+      { key: 'slug', label: 'Alamat halaman butiran (slug)', type: 'slug', max: 80, help: 'Contoh: pakej-saringan-wanita → /promosi/pakej-saringan-wanita. Dijana daripada tajuk jika kosong.' },
+      { key: 'sort', label: 'Susunan (kecil dahulu)', type: 'number', min: 0, maxNum: 999 },
+      { key: 'summary', label: 'Penerangan penuh (halaman butiran & Google)', type: 'textarea', max: 600, wide: true },
+      { key: 'includes', label: 'Apa yang termasuk (pilihan)', type: 'textarea', max: 4000, wide: true, help: 'Tajuk kumpulan bermula dengan #, diikuti satu item setiap baris.' },
+      { key: 'about', label: 'Perlu tahu (satu perkara setiap baris)', type: 'list', wide: true },
+      { key: 'emergency', label: 'Papar kotak kecemasan 999 (contoh: perkhidmatan berkaitan sakit dada)', type: 'bool' },
+      { key: 'related', label: 'Bacaan berkaitan (pilihan): Label | /pautan-dalaman', type: 'list', wide: true },
+      { key: 'keywords', label: 'Kata kunci carian Google (satu setiap baris)', type: 'list', wide: true },
+      { key: 'kkliu', label: 'No. kelulusan iklan KKLIU (jika ada)', type: 'text', max: 40 },
       { key: 'whatsapp_message', label: 'Mesej WhatsApp (pilihan)', type: 'textarea', max: 500, wide: true, help: 'Jika kosong, mesej pertanyaan dijana automatik.' },
-      { key: 'sort', label: 'Susunan', type: 'number', min: 0, maxNum: 999 },
     ],
-    defaults: { type: 'lain', active: true, sort: 0 },
+    defaults: { type: 'lain', active: true, sort: 50, excludes_consultation: false, emergency: false },
     listTitle: (r) => String(r.title),
-    listSub: (r) => `${r.active ? 'Aktif' : 'Tidak aktif'} · ${r.start_date || '—'} hingga ${r.end_date || '—'}`,
+    listSub: (r) => `${r.active ? 'Aktif' : 'Tidak aktif'} · ${r.start_date || 'serta-merta'} hingga ${r.end_date || 'tiada tarikh tamat'}${r.slug ? ` · /promosi/${r.slug}` : ''}`,
   },
   {
-    id: 'artikel', table: 'articles', title: 'Artikel Kesihatan', icon: 'BookOpen', workflow: true,
+    id: 'artikel', table: 'articles', title: 'Artikel Kesihatan', icon: 'BookOpen', access: 'workflow', workflow: true,
     orderBy: { col: 'updated_at', asc: false },
     intro: 'Artikel baharu atau versi baharu bagi artikel sedia ada (gunakan slug yang sama). Editor boleh menyimpan sebagai Draf atau Untuk Semakan; hanya admin (doktor penyemak) boleh menerbitkan.',
     fields: [
@@ -92,7 +129,7 @@ export const RESOURCES: Resource[] = [
     listSub: (r) => `/${r.slug} · ${r.category}`,
   },
   {
-    id: 'hebahan', table: 'news', title: 'Hebahan Kesihatan', icon: 'Newspaper', workflow: true,
+    id: 'hebahan', table: 'news', title: 'Hebahan Kesihatan', icon: 'Newspaper', access: 'workflow', workflow: true,
     orderBy: { col: 'published_at', asc: false },
     intro: 'Gunakan sumber rasmi sahaja (KKM, MyHEALTH, WHO, JKN). Jangan terbitkan data wabak yang tidak disahkan. Tanda "Kecemasan" menonjolkan hebahan.',
     fields: [
@@ -110,7 +147,7 @@ export const RESOURCES: Resource[] = [
     listSub: (r) => `${r.category} · ${r.published_at}`,
   },
   {
-    id: 'kuiz', table: 'quiz_questions', title: 'Soalan Kuiz', icon: 'Brain', workflow: true,
+    id: 'kuiz', table: 'quiz_questions', title: 'Soalan Kuiz', icon: 'Brain', access: 'workflow', workflow: true,
     orderBy: { col: 'updated_at', asc: false },
     intro: 'Soalan tambahan kepada bank soalan sedia ada. Setiap soalan mesti mempunyai penjelasan.',
     fields: [
@@ -127,7 +164,7 @@ export const RESOURCES: Resource[] = [
     listSub: (r) => `${r.category} · Tahap ${r.level}`,
   },
   {
-    id: 'tip', table: 'tips', title: 'Tip Kesihatan', icon: 'Lightbulb', workflow: true,
+    id: 'tip', table: 'tips', title: 'Tip Kesihatan', icon: 'Lightbulb', access: 'workflow', workflow: true,
     orderBy: { col: 'updated_at', asc: false },
     intro: 'Tip tambahan kepada 365 tip sedia ada. Ringkas, praktikal dan berdasarkan bukti.',
     fields: [
@@ -142,7 +179,7 @@ export const RESOURCES: Resource[] = [
     listSub: (r) => String(r.theme),
   },
   {
-    id: 'perkhidmatan', table: 'services', title: 'Perkhidmatan', icon: 'Stethoscope', adminOnly: true, textId: true,
+    id: 'perkhidmatan', table: 'services', title: 'Perkhidmatan', icon: 'Stethoscope', access: 'manage', textId: true,
     orderBy: { col: 'sort', asc: true },
     intro: 'Hanya perkhidmatan bertanda "Disahkan" dipaparkan kepada umum.',
     fields: [
@@ -154,6 +191,7 @@ export const RESOURCES: Resource[] = [
       { key: 'description', label: 'Penerangan ringkas', type: 'textarea', max: 600, wide: true },
       { key: 'details', label: 'Maklumat berkaitan', type: 'textarea', max: 2000, wide: true },
       { key: 'image_url', label: 'Gambar', type: 'image', wide: true },
+      { key: 'promo', label: 'Slug promosi berkaitan (pilihan)', type: 'slug', max: 80, help: 'Butang "Lihat harga & promosi" → /promosi/slug' },
       { key: 'sort', label: 'Susunan', type: 'number', min: 0, maxNum: 999 },
     ],
     defaults: { icon: 'Stethoscope', confirmed: false, sort: 0 },
@@ -161,7 +199,7 @@ export const RESOURCES: Resource[] = [
     listSub: (r) => (r.confirmed ? '✓ Disahkan – dipaparkan' : 'Belum disahkan – tidak dipaparkan'),
   },
   {
-    id: 'doktor', table: 'doctors', title: 'Maklumat Doktor', icon: 'UserRound', adminOnly: true,
+    id: 'doktor', table: 'doctors', title: 'Maklumat Doktor', icon: 'UserRound', access: 'manage',
     orderBy: { col: 'sort', asc: true },
     intro: 'Masukkan maklumat doktor HANYA selepas dibekalkan dan dipersetujui oleh doktor berkenaan.',
     fields: [
@@ -177,7 +215,7 @@ export const RESOURCES: Resource[] = [
     listSub: (r) => String(r.title || ''),
   },
   {
-    id: 'ruang-menunggu', table: 'waiting_room_slides', title: 'Kandungan Ruang Menunggu', icon: 'MonitorPlay',
+    id: 'ruang-menunggu', table: 'waiting_room_slides', title: 'Kandungan Ruang Menunggu', icon: 'MonitorPlay', access: 'staff',
     orderBy: { col: 'sort', asc: true },
     intro: 'Slaid tambahan untuk paparan TV di ruang menunggu. Tip, kuiz dan promosi aktif dipaparkan secara automatik.',
     fields: [

@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from './supabase';
 import { OPERATING_HOURS, OPERATING_HOURS_NOTE, SERVICES, DOCTORS } from '@/config/clinic-settings';
 import type { DoctorItem, NewsItem, Promotion, QuizQuestion, ServiceItem, Tip, WeeklyHours } from './types';
+import { PROMO_COLUMNS, mapDbPromotion, type DbPromotion } from './promo-map';
 
 const cache = new Map<string, Promise<unknown>>();
 
@@ -62,9 +63,9 @@ export function useClinicSettings() {
 }
 
 /**
- * Promosi aktif: promosi daripada admin (Supabase) + promosi statik daripada
- * poster rasmi (src/content/promotions.ts). `initial` dikira di pelayan supaya
- * HTML awal (SEO) dan hidrasi sepadan.
+ * Promosi aktif. `initial` dikira di pelayan (Supabase atau fail statik) supaya HTML
+ * awal (SEO) dan hidrasi sepadan; selepas dimuatkan, data terkini daripada Supabase
+ * menggantikannya (perubahan oleh pendaftar kelihatan serta-merta).
  */
 export function usePromotions(initial: Promotion[] = []) {
   const state = useRemote<Promotion[]>(
@@ -73,18 +74,18 @@ export function usePromotions(initial: Promotion[] = []) {
       const d = today();
       const { data, error } = await sb
         .from('promotions')
-        .select('id,title,description,type,poster_url,start_date,end_date,whatsapp_message,active')
+        .select(PROMO_COLUMNS)
         .eq('active', true)
         .or(`start_date.is.null,start_date.lte.${d}`)
         .or(`end_date.is.null,end_date.gte.${d}`)
         .order('sort', { ascending: true })
-        .limit(20);
-      if (error) return null;
-      return data as Promotion[];
+        .limit(60);
+      if (error || !data) return null;
+      return (data as unknown as DbPromotion[]).map(mapDbPromotion);
     },
     [],
   );
-  const data = useMemo(() => (state.remote ? [...state.data, ...initial] : initial), [state.remote, state.data, initial]);
+  const data = useMemo(() => (state.remote ? state.data : initial), [state.remote, state.data, initial]);
   return { ...state, data };
 }
 
@@ -92,9 +93,9 @@ export function useServices() {
   return useRemote<ServiceItem[]>(
     'services',
     async (sb) => {
-      const { data, error } = await sb.from('services').select('id,name,name_en,icon,description,details,image_url,confirmed').order('sort');
+      const { data, error } = await sb.from('services').select('id,name,name_en,icon,description,details,image_url,confirmed,promo').order('sort');
       if (error || !data?.length) return null;
-      return data.map((s) => ({ ...s, nameEn: s.name_en })) as ServiceItem[];
+      return data.map((s) => ({ ...s, nameEn: s.name_en, promo: s.promo || undefined })) as ServiceItem[];
     },
     SERVICES,
   );

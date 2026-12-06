@@ -74,7 +74,7 @@ export type NewsItem = {
 
 export type PromoPrice = { label: string; price: number; was?: number };
 export type PromoPriceGroup = { title?: string; items: PromoPrice[] };
-export type PromoPoster = { src: string; jpg?: string; width: number; height: number; alt: string };
+export type PromoPoster = { src: string; jpg?: string; width?: number; height?: number; alt: string };
 
 export type Promotion = {
   id: string;

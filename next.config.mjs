@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+// Mesti sepadan dengan src/config/supabase-public.ts
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://opejbgxsjcyocquvnbbw.supabase.co';
 const supabaseHost = supabaseUrl ? new URL(supabaseUrl).origin : '';
 
 const csp = [
@@ -23,6 +24,13 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   images: { unoptimized: true },
+  async redirects() {
+    return [
+      { source: '/log-masuk', destination: '/admin', permanent: false },
+      { source: '/pendaftar', destination: '/admin', permanent: false },
+      { source: '/login', destination: '/admin', permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

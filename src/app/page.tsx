@@ -15,7 +15,9 @@ import { OpenStatusBadge } from '@/components/layout/OpenStatus';
 import { TipOfDay } from '@/components/home/TipOfDay';
 import { NewsList } from '@/components/home/NewsList';
 import { PromoList } from '@/components/home/PromoList';
-import { activePromotions } from '@/content/promotions';
+import { getPromotions } from '@/lib/server-data';
+
+export const revalidate = 60;
 import { ArticleCard } from '@/components/ui/ArticleCard';
 import { EmergencyBox } from '@/components/ui/Notices';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
@@ -43,7 +45,8 @@ const QUICK = [
 
 const FEATURED = ['denggi', 'hipertensi', 'diabetes-mellitus', 'hfmd', 'demam', 'kesihatan-mental'];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const promos = await getPromotions();
   const featured = FEATURED.map((s) => ARTICLES.find((a) => a.slug === s)!).filter(Boolean);
   return (
     <>
@@ -221,7 +224,7 @@ export default function HomePage() {
             </div>
             <Link href="/promosi" className="btn-ghost shrink-0"><T k="common.viewAll" /> <ArrowRight className="h-4 w-4" aria-hidden /></Link>
           </div>
-          <PromoList initial={activePromotions()} />
+          <PromoList initial={promos} />
         </div>
       </section>
 

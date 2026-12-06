@@ -3,20 +3,20 @@ import { pageMeta, jsonLd } from '@/lib/seo';
 import { SITE_URL } from '@/lib/clinic';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PromoList } from '@/components/home/PromoList';
-import { activePromotions } from '@/content/promotions';
+import { getPromotions } from '@/lib/server-data';
 
-export const revalidate = 3600;
+export const revalidate = 60;
 
 export const metadata = pageMeta({
   title: 'Promosi & Harga Pemeriksaan Kesihatan di Kajang',
   description:
-    'Promosi terkini Poliklinik Flooreka Teras Jernang, Kajang: pakej 51 ujian kesihatan RM90, ujian alahan, vaksin umrah & haji, vaksin influenza, ECG, ultrasound kehamilan, Pap smear dan ujian HIV.',
+    'Promosi terkini Poliklinik Flooreka Teras Jernang, Kajang: pakej 51 ujian kesihatan RM90, ujian alahan, program pengurusan berat badan, vaksin umrah & haji, vaksin influenza, ECG, ultrasound kehamilan, Pap smear dan ujian HIV.',
   path: '/promosi',
   keywords: ['promosi klinik Kajang', 'harga pemeriksaan kesihatan Kajang', 'pakej ujian darah', 'vaksin umrah Kajang', 'ECG Kajang', 'pap smear Kajang', 'ujian HIV Kajang', 'ultrasound kehamilan Kajang'],
 });
 
-export default function PromoPage() {
-  const promos = activePromotions();
+export default async function PromoPage() {
+  const promos = await getPromotions();
   const listLd = {
     '@context': 'https://schema.org',
     '@type': 'ItemList',

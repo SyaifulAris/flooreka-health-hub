@@ -19,7 +19,7 @@ No. 43 (GF), Jalan Jernang Jaya 1, Taman Jernang Jaya, 43000 Kajang, Selangor ·
 | Tip harian | `/tip-harian` | 365 tip mengikut tema dengan sumber, bertukar setiap hari, kongsi WhatsApp |
 | Perkhidmatan, Promosi, Hebahan, FAQ, Hubungi | `/perkhidmatan` … `/hubungi` | Diurus melalui admin; Google Maps, Waze, telefon, WhatsApp berkategori |
 | Mod Ruang Menunggu | `/ruang-menunggu`, `/ruang-menunggu/paparan` | Paparan TV skrin penuh: slaid tip, fakta, kuiz automatik, promosi, jam besar, 2 kod QR |
-| Portal admin | `/admin` | Supabase Auth, peranan admin/editor, draf → semakan → terbit, muat naik poster, statistik agregat |
+| Portal kakitangan | `/admin` (`/log-masuk`) | Supabase Auth, peranan superadmin/admin/pendaftar/editor, pendaftaran melalui kod jemputan, promosi & pengumuman, draf → semakan → terbit, muat naik poster, statistik agregat |
 | PWA | `manifest.webmanifest`, `sw.js` | Boleh dipasang (Android, iPhone, iPad, Windows, Mac), luar talian untuk permainan & artikel terpilih |
 | SEO | — | SSG/ISR, metadata unik, Open Graph, canonical, `sitemap.xml`, `robots.txt`, JSON-LD MedicalClinic, Article, Breadcrumb, FAQPage, WebSite |
 
@@ -38,7 +38,7 @@ npm run build && npm start     # ujian produksi
 npm run check:content          # semak bilangan artikel, kuiz, tip & integriti data
 ```
 
-Laman awam **berfungsi sepenuhnya tanpa Supabase** menggunakan kandungan statik dalam `src/content/` dan `src/config/clinic-settings.ts`. Supabase hanya diperlukan untuk portal admin, kandungan dinamik dan statistik.
+Supabase projek `flooreka-health-hub` (Singapura) telah disambungkan melalui `src/config/supabase-public.ts` (URL & publishable key sahaja – bukan rahsia; data dilindungi RLS). Jika Supabase tidak dapat dihubungi, laman awam kembali kepada kandungan statik dalam `src/content/` dan `src/config/clinic-settings.ts`.
 
 ## Struktur folder
 
@@ -56,7 +56,8 @@ src/
   config/clinic-settings.ts   Waktu operasi, perkhidmatan, doktor, gambar (tanpa backend)
   content/             Artikel, kuiz, tip, mitos, FAQ, data permainan, rujukan
   lib/                 Konfigurasi klinik, WhatsApp, SEO, i18n, Supabase, analitik
-supabase/schema.sql    Jadual, RLS, fungsi, storan
+supabase/schema.sql    Jadual, peranan, jemputan, RLS, fungsi, storan
+supabase/seed.sql      Data awal (perkhidmatan, waktu operasi, promosi) – dijana oleh scripts/gen-seed.ts
 public/                Logo rasmi, ikon PWA, imej OG, sw.js, offline.html
 docs/                  Deployment, domain, Search Console, UAT, penyelenggaraan
 ```

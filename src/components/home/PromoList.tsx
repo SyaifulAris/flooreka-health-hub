@@ -1,7 +1,7 @@
 'use client';
 import { useRef } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CalendarRange, ChevronLeft, ChevronRight, Megaphone, Tag } from 'lucide-react';
+import { Activity, ArrowRight, CalendarOff, CalendarRange, ChevronLeft, ChevronRight, ClipboardCheck, Clock, HeartPulse, Megaphone, ShieldPlus, Syringe, Users, type LucideIcon } from 'lucide-react';
 import { usePromotions } from '@/lib/remote';
 import { promoMessage, waLink } from '@/lib/whatsapp';
 import { track } from '@/lib/analytics';
@@ -9,6 +9,27 @@ import { allPrices, fmtRM, PROMO_TYPE_LABEL } from '@/content/promotions';
 import type { Promotion } from '@/lib/types';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
 import { fmtDate } from '../ui/format';
+
+const TYPE_ICON: Record<string, LucideIcon> = {
+  pakej: ClipboardCheck, ujian: Activity, saringan: ShieldPlus, vaksinasi: Syringe, program: HeartPulse,
+  kempen: Megaphone, waktu: Clock, cuti: CalendarOff, komuniti: Users, lain: Megaphone,
+};
+
+/** Jubin hiasan untuk promosi/pengumuman tanpa poster. */
+export function PromoTile({ p, className = '' }: { p: Promotion; className?: string }) {
+  const I = TYPE_ICON[p.type] || Megaphone;
+  return (
+    <div className={`relative flex flex-col items-center justify-center gap-4 overflow-hidden bg-gradient-to-br from-brand-500 via-brand-600 to-leaf-600 p-6 text-center text-white ${className}`}>
+      <span className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10" aria-hidden />
+      <span className="pointer-events-none absolute -bottom-12 -left-8 h-44 w-44 rounded-full bg-white/10" aria-hidden />
+      <span className="relative grid h-20 w-20 place-items-center rounded-3xl bg-white/15 ring-1 ring-white/30">
+        <I className="h-10 w-10" aria-hidden />
+      </span>
+      <span className="relative text-xl font-extrabold leading-tight">{p.title}</span>
+      <span className="relative text-sm text-white/90">{PROMO_TYPE_LABEL[p.type] || ''}</span>
+    </div>
+  );
+}
 
 /** Paparan harga ringkas: satu harga (dengan harga asal) atau "Dari RMx". */
 export function PriceTag({ p, size = 'md' }: { p: Promotion; size?: 'md' | 'lg' }) {
@@ -56,7 +77,7 @@ function PromoCard({ p, carousel }: { p: Promotion; carousel: boolean }) {
     // eslint-disable-next-line @next/next/no-img-element
     <img src={poster.src} alt={poster.alt} className="h-full w-full object-contain p-3 transition duration-300 group-hover:scale-[1.02]" loading="lazy" decoding="async" />
   ) : (
-    <Tag className="h-14 w-14 text-brand-600 dark:text-brand-300" aria-hidden />
+    <PromoTile p={p} className="h-full w-full" />
   );
   return (
     <article className={`card group flex flex-col overflow-hidden ${carousel ? 'w-[85%] shrink-0 snap-start sm:w-[46%] lg:w-[31%]' : ''}`}>
