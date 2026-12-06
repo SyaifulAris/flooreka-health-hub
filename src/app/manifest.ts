@@ -25,6 +25,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { name: 'Main & Belajar', url: '/permainan', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
       { name: 'Kuiz Kesihatan', url: '/kuiz', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
       { name: 'Hubungi Klinik', url: '/hubungi', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
+      { name: 'Log Masuk Pendaftar', short_name: 'Pendaftar', url: '/admin', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
     ],
   };
 }

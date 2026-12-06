@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Phone, MapPin, Siren, ShieldCheck } from 'lucide-react';
+import { Phone, MapPin, Siren, ShieldCheck, LogIn } from 'lucide-react';
 import { CLINIC, FULL_ADDRESS } from '@/lib/clinic';
 import { T } from '@/lib/i18n';
 import { waLink } from '@/lib/whatsapp';
@@ -99,12 +99,16 @@ export function Footer() {
         </div>
       </div>
       <div className="border-t border-white/10">
-        <div className="container-x flex flex-col items-center justify-between gap-2 py-5 text-xs text-ink-300 sm:flex-row">
+        <div className="container-x flex flex-col items-center justify-between gap-3 pb-24 pt-5 text-xs text-ink-300 sm:flex-row sm:pb-5 sm:pr-24">
           <p>© {new Date().getFullYear()} {CLINIC.name}. Hak cipta terpelihara.</p>
-          <p>
-            {CLINIC.platform} ·{' '}
-            <Link href="/admin" className="hover:underline" rel="nofollow">
-              Log masuk kakitangan
+          <p className="flex flex-col items-center gap-2 sm:flex-row sm:gap-3">
+            <span>{CLINIC.platform}</span>
+            <Link
+              href="/admin"
+              rel="nofollow"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-white/30 px-4 py-1.5 text-sm font-semibold text-white hover:bg-white/10"
+            >
+              <LogIn className="h-4 w-4" aria-hidden /> Log Masuk Pendaftar
             </Link>
           </p>
         </div>
