@@ -12,6 +12,7 @@ create extension if not exists pgcrypto;
 --    admin      : doktor penyemak – terbit kandungan kesihatan + urus maklumat klinik
 --    pendaftar  : kaunter – promosi & pengumuman, waktu operasi, perkhidmatan,
 --                 doktor, slaid ruang menunggu; boleh sedia DRAF kandungan kesihatan
+--    klinikal   : anggota klinikal (doktor/MA/JM) – Kalkulator Klinikal sahaja
 --    editor     : sedia draf kandungan kesihatan sahaja
 -- -----------------------------------------------------------------------------
 create table if not exists public.profiles (
@@ -22,7 +23,7 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 alter table public.profiles drop constraint if exists profiles_role_check;
-alter table public.profiles add constraint profiles_role_check check (role in ('superadmin', 'admin', 'pendaftar', 'editor'));
+alter table public.profiles add constraint profiles_role_check check (role in ('superadmin', 'admin', 'pendaftar', 'klinikal', 'editor'));
 alter table public.profiles enable row level security;
 
 create or replace function public.app_role() returns text
@@ -58,7 +59,7 @@ create table if not exists public.staff_invites (
   id uuid primary key default gen_random_uuid(),
   email text check (email is null or email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),   -- NULL = sebarang emel (bootstrap sahaja)
   full_name text check (char_length(full_name) <= 120),
-  role text not null check (role in ('superadmin', 'admin', 'pendaftar', 'editor')),
+  role text not null,
   code text not null unique default upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10)),
   expires_at timestamptz not null default now() + interval '7 days',
   used_at timestamptz,
@@ -66,6 +67,8 @@ create table if not exists public.staff_invites (
   created_by uuid default auth.uid(),
   created_at timestamptz not null default now()
 );
+alter table public.staff_invites drop constraint if exists staff_invites_role_check;
+alter table public.staff_invites add constraint staff_invites_role_check check (role in ('superadmin', 'admin', 'pendaftar', 'klinikal', 'editor'));
 alter table public.staff_invites enable row level security;
 drop policy if exists "jemputan: superadmin" on public.staff_invites;
 create policy "jemputan: superadmin" on public.staff_invites for all to authenticated

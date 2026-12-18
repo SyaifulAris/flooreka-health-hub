@@ -1,12 +1,18 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { LogOut, Lock, Loader2, LayoutDashboard, Clock, BarChart3, Users, AlertCircle, Plus, Trash2, Save, ExternalLink, Database, CheckCircle2, UserPlus, KeyRound, Copy, Send, UserCog } from 'lucide-react';
+import { LogOut, Lock, Loader2, LayoutDashboard, Clock, BarChart3, Users, AlertCircle, Plus, Trash2, Save, ExternalLink, Database, CheckCircle2, UserPlus, KeyRound, Copy, Send, UserCog, Calculator } from 'lucide-react';
 import { getSupabase, supabaseConfigured } from '@/lib/supabase';
 import { DAY_NAMES_MS } from '@/lib/clinic';
 import type { WeeklyHours } from '@/lib/types';
-import { RESOURCES, ROLE_LABEL, ROLE_HELP, isAdminRole, isManagerRole, type Role } from './resources';
+import { RESOURCES, ROLE_LABEL, ROLE_HELP, isAdminRole, isManagerRole, isClinicalRole, type Role } from './resources';
+
+const ClinicalCalculators = dynamic(() => import('../clinical/ClinicalCalculators'), {
+  ssr: false,
+  loading: () => <p className="flex items-center gap-2 py-10 text-muted"><Loader2 className="h-5 w-5 animate-spin" aria-hidden /> Memuatkan kalkulator…</p>,
+});
 import { SITE_URL } from '@/lib/clinic';
 import { ResourceManager } from './ResourceManager';
 import { Icon } from '../ui/Icon';
@@ -270,7 +276,7 @@ function Stats({ sb }: { sb: SupabaseClient }) {
 
 /* ------------------------------------- Pengguna ------------------------------------- */
 type Invite = { id: string; email: string | null; full_name: string | null; role: Role; code: string; expires_at: string; used_at: string | null };
-const ROLES: Role[] = ['pendaftar', 'admin', 'editor', 'superadmin'];
+const ROLES: Role[] = ['pendaftar', 'klinikal', 'admin', 'editor', 'superadmin'];
 const fmtDT = (iso: string) => new Date(iso).toLocaleString('ms-MY', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 function inviteText(inv: Invite) {
@@ -464,6 +470,7 @@ function Overview({ sb, role, go }: { sb: SupabaseClient; role: Role; go: (id: s
           <li><strong>Waktu Operasi & Tetapan</strong> – kemas kini waktu operasi dan hebahan kecemasan{!isManagerRole(role) && ' (pendaftar/admin sahaja)'}.</li>
           <li><strong>Artikel, Hebahan Kesihatan, Kuiz, Tip</strong> – simpan sebagai Draf → Untuk Semakan → admin (doktor) menerbitkan.</li>
           <li><strong>Perkhidmatan</strong> – tandakan “Disahkan” hanya selepas pengesahan pihak klinik.</li>
+          {isClinicalRole(role) && <li><strong>Kalkulator Klinikal</strong> – dos ubat pediatrik, resusitasi, cecair, eGFR, FIB-4, risiko CVD, AF, Alvarado dan denggi.</li>}
           {role === 'superadmin' && <li><strong>Pengguna & Jemputan</strong> – jemput pendaftar/kakitangan baharu dan urus peranan.</li>}
           <li>Panduan lengkap: <em>docs/MAINTENANCE.md</em>.</li>
         </ul>
@@ -478,7 +485,7 @@ export default function AdminApp() {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [ready, setReady] = useState(false);
-  const [section, setSection] = useState('ringkasan');
+  const [section, setSection] = useState<string | null>(null);
 
   useEffect(() => {
     if (!sb) { setReady(true); return; }
@@ -506,21 +513,30 @@ export default function AdminApp() {
     );
   }
   const role = profile.role;
+  const staffNav = role !== 'klinikal';
   const resNav = (id: string) => {
     const r = RESOURCES.find((x) => x.id === id)!;
     return { id: r.id, title: r.title, icon: <Icon name={r.icon} className="h-5 w-5" /> };
   };
   const nav = [
-    { id: 'ringkasan', title: 'Ringkasan', icon: <LayoutDashboard className="h-5 w-5" aria-hidden /> },
-    resNav('promosi'),
-    { id: 'tetapan', title: 'Waktu Operasi & Tetapan', icon: <Clock className="h-5 w-5" aria-hidden /> },
-    ...['ruang-menunggu', 'perkhidmatan', 'doktor', 'artikel', 'hebahan', 'kuiz', 'tip'].map(resNav),
-    { id: 'statistik', title: 'Statistik Penggunaan', icon: <BarChart3 className="h-5 w-5" aria-hidden /> },
+    ...(staffNav
+      ? [
+          { id: 'ringkasan', title: 'Ringkasan', icon: <LayoutDashboard className="h-5 w-5" aria-hidden /> },
+          resNav('promosi'),
+          { id: 'tetapan', title: 'Waktu Operasi & Tetapan', icon: <Clock className="h-5 w-5" aria-hidden /> },
+          ...['ruang-menunggu', 'perkhidmatan', 'doktor', 'artikel', 'hebahan', 'kuiz', 'tip'].map(resNav),
+          { id: 'statistik', title: 'Statistik Penggunaan', icon: <BarChart3 className="h-5 w-5" aria-hidden /> },
+        ]
+      : []),
+    ...(isClinicalRole(role) ? [{ id: 'klinikal', title: 'Kalkulator Klinikal', icon: <Calculator className="h-5 w-5" aria-hidden /> }] : []),
     ...(role === 'superadmin' ? [{ id: 'pengguna', title: 'Pengguna & Jemputan', icon: <Users className="h-5 w-5" aria-hidden /> }] : []),
     { id: 'akaun', title: 'Akaun Saya', icon: <UserCog className="h-5 w-5" aria-hidden /> },
   ];
-  const res = RESOURCES.find((r) => r.id === section);
-  const current = nav.find((n) => n.id === section)!;
+  // Bahagian awal: ?bahagian=klinikal (pautan /klinikal) atau bahagian pertama yang dibenarkan
+  const wanted = section ?? (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('bahagian') : null);
+  const active = nav.find((n) => n.id === wanted)?.id ?? nav[0].id;
+  const res = RESOURCES.find((r) => r.id === active);
+  const current = nav.find((n) => n.id === active)!;
   return (
     <div className="grid gap-6 lg:grid-cols-[270px_1fr]">
       <aside className="space-y-3 lg:sticky lg:top-28 lg:self-start">
@@ -534,8 +550,8 @@ export default function AdminApp() {
         </div>
         <nav aria-label="Menu admin" className="card no-scrollbar flex gap-1 overflow-x-auto p-2 lg:flex-col">
           {nav.map((n) => (
-            <button key={n.id} onClick={() => setSection(n.id)} aria-current={section === n.id ? 'page' : undefined}
-              className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold ${section === n.id ? 'bg-brand-600 text-white' : 'hover:bg-brand-50 dark:hover:bg-brand-950'}`}>
+            <button key={n.id} onClick={() => setSection(n.id)} aria-current={active === n.id ? 'page' : undefined}
+              className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold ${active === n.id ? 'bg-brand-600 text-white' : 'hover:bg-brand-50 dark:hover:bg-brand-950'}`}>
               {n.icon} {n.title}
             </button>
           ))}
@@ -543,12 +559,13 @@ export default function AdminApp() {
       </aside>
       <section aria-labelledby="admin-h">
         <h1 id="admin-h" className="mb-5 text-3xl">{current.title}</h1>
-        {section === 'ringkasan' && <Overview sb={sb} role={role} go={setSection} />}
-        {section === 'tetapan' && <SettingsEditor sb={sb} role={role} />}
-        {section === 'statistik' && <Stats sb={sb} />}
-        {section === 'pengguna' && role === 'superadmin' && <UsersAdmin sb={sb} me={profile.id} />}
-        {section === 'akaun' && <Account sb={sb} profile={{ ...profile, role }} />}
-        {res && <ResourceManager key={res.id} sb={sb} res={res} role={role} />}
+        {active === 'ringkasan' && <Overview sb={sb} role={role} go={setSection} />}
+        {active === 'tetapan' && <SettingsEditor sb={sb} role={role} />}
+        {active === 'statistik' && <Stats sb={sb} />}
+        {active === 'klinikal' && <ClinicalCalculators />}
+        {active === 'pengguna' && role === 'superadmin' && <UsersAdmin sb={sb} me={profile.id} />}
+        {active === 'akaun' && <Account sb={sb} profile={{ ...profile, role }} />}
+        {res && staffNav && <ResourceManager key={res.id} sb={sb} res={res} role={role} />}
       </section>
     </div>
   );

@@ -29,6 +29,7 @@ const nextConfig = {
       { source: '/log-masuk', destination: '/admin', permanent: false },
       { source: '/pendaftar', destination: '/admin', permanent: false },
       { source: '/login', destination: '/admin', permanent: false },
+      { source: '/klinikal', destination: '/admin?bahagian=klinikal', permanent: false },
     ];
   },
   async headers() {

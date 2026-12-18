@@ -1,48 +1,25 @@
 'use client';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Scale, Ruler, Activity, Cake, Baby, HeartPulse, Info, AlertTriangle, ShieldCheck } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { num, Field, Result, Limits } from './calc-ui';
+import { Scale, Ruler, Activity, Cake, Baby, HeartPulse, AlertTriangle, ShieldCheck, Wind, Droplets, MoonStar, Brain, CloudRain, Pill, Waves } from 'lucide-react';
+import { Asthma, DiabetesRisk, StopBang, Ipss, Phq9, Gad7, PaedsMedsInfo } from './screeners';
 
 const TABS = [
-  { id: 'bmi', name: 'BMI Dewasa', icon: Scale },
-  { id: 'berat-rujukan', name: 'Berat Badan Rujukan', icon: Ruler },
-  { id: 'whtr', name: 'Nisbah Pinggang-Tinggi', icon: Activity },
-  { id: 'umur', name: 'Kalkulator Umur', icon: Cake },
-  { id: 'tarikh-bersalin', name: 'Tarikh Jangkaan Bersalin', icon: Baby },
-  { id: 'tekanan-darah', name: 'Kategori Tekanan Darah', icon: HeartPulse },
+  { id: 'bmi', name: 'BMI Dewasa', icon: Scale, group: 'Kalkulator asas' },
+  { id: 'berat-rujukan', name: 'Berat Badan Rujukan', icon: Ruler, group: 'Kalkulator asas' },
+  { id: 'whtr', name: 'Nisbah Pinggang-Tinggi', icon: Activity, group: 'Kalkulator asas' },
+  { id: 'umur', name: 'Kalkulator Umur', icon: Cake, group: 'Kalkulator asas' },
+  { id: 'tarikh-bersalin', name: 'Tarikh Jangkaan Bersalin', icon: Baby, group: 'Kalkulator asas' },
+  { id: 'tekanan-darah', name: 'Kategori Tekanan Darah', icon: HeartPulse, group: 'Kalkulator asas' },
+  { id: 'asma', name: 'Kawalan Asma & Peak Flow', icon: Wind, group: 'Saringan penyakit' },
+  { id: 'risiko-diabetes', name: 'Risiko Diabetes (FINDRISC)', icon: Droplets, group: 'Saringan penyakit' },
+  { id: 'apnea-tidur', name: 'Dengkur & Apnea Tidur', icon: MoonStar, group: 'Saringan penyakit' },
+  { id: 'prostat', name: 'Simptom Prostat (IPSS)', icon: Waves, group: 'Saringan penyakit' },
+  { id: 'kemurungan', name: 'Kemurungan (PHQ-9)', icon: CloudRain, group: 'Saringan penyakit' },
+  { id: 'kebimbangan', name: 'Kebimbangan (GAD-7)', icon: Brain, group: 'Saringan penyakit' },
+  { id: 'ubat-kanak-kanak', name: 'Ubat Kanak-kanak', icon: Pill, group: 'Ubat' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
-
-const num = (v: string) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
-
-function Field({ label, unit, value, onChange, min, max, step = 'any', id, hint }: { label: string; unit?: string; value: string; onChange: (v: string) => void; min: number; max: number; step?: string; id: string; hint?: string }) {
-  const n = num(value);
-  const invalid = value !== '' && (!Number.isFinite(n) || n < min || n > max);
-  return (
-    <label htmlFor={id} className="block">
-      <span className="label">{label}</span>
-      <div className="relative">
-        <input id={id} inputMode="decimal" type="number" min={min} max={max} step={step} value={value} onChange={(e) => onChange(e.target.value)}
-          className={`input pr-16 text-lg ${invalid ? 'border-rose-400 focus:border-rose-500' : ''}`} aria-invalid={invalid} aria-describedby={`${id}-h`} />
-        {unit && <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted">{unit}</span>}
-      </div>
-      <span id={`${id}-h`} className={`mt-1 block text-xs ${invalid ? 'text-rose-600' : 'text-muted'}`}>{invalid ? `Masukkan nilai antara ${min} dan ${max}.` : hint}</span>
-    </label>
-  );
-}
-
-function Result({ tone, title, children }: { tone: 'good' | 'warn' | 'bad' | 'info'; title: ReactNode; children?: ReactNode }) {
-  const cls = { good: 'bg-emerald-50 text-emerald-950 ring-emerald-200 dark:bg-emerald-950 dark:text-emerald-50 dark:ring-emerald-800', warn: 'bg-amber-50 text-amber-950 ring-amber-200 dark:bg-amber-950 dark:text-amber-50 dark:ring-amber-800', bad: 'bg-rose-50 text-rose-950 ring-rose-200 dark:bg-rose-950 dark:text-rose-50 dark:ring-rose-800', info: 'bg-brand-50 text-brand-950 ring-brand-200 dark:bg-brand-950 dark:text-brand-50 dark:ring-brand-800' }[tone];
-  return <div className={`mt-5 animate-fadeup rounded-2xl p-5 ring-1 ${cls}`} role="status" aria-live="polite"><div className="text-xl font-extrabold">{title}</div>{children && <div className="mt-2 space-y-1">{children}</div>}</div>;
-}
-
-function Limits({ children }: { children: ReactNode }) {
-  return (
-    <div className="mt-5 rounded-2xl border border-line p-4 text-sm text-muted">
-      <p className="mb-1 flex items-center gap-2 font-bold text-[rgb(var(--text))]"><Info className="h-4 w-4" aria-hidden /> Batasan penggunaan</p>
-      {children}
-    </div>
-  );
-}
 
 /* --------------------------------- BMI --------------------------------- */
 const BMI_CATS = [
@@ -282,7 +259,10 @@ function BP() {
   );
 }
 
-const COMP: Record<TabId, () => React.JSX.Element> = { bmi: BMI, 'berat-rujukan': RefWeight, whtr: WHtR, umur: Age, 'tarikh-bersalin': EDD, 'tekanan-darah': BP };
+const COMP: Record<TabId, () => React.JSX.Element> = {
+  bmi: BMI, 'berat-rujukan': RefWeight, whtr: WHtR, umur: Age, 'tarikh-bersalin': EDD, 'tekanan-darah': BP,
+  asma: Asthma, 'risiko-diabetes': DiabetesRisk, 'apnea-tidur': StopBang, prostat: Ipss, kemurungan: Phq9, kebimbangan: Gad7, 'ubat-kanak-kanak': PaedsMedsInfo,
+};
 
 export function Calculators() {
   const [tab, setTab] = useState<TabId>('bmi');
@@ -296,11 +276,14 @@ export function Calculators() {
   return (
     <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
       <nav aria-label="Pilih kalkulator" className="no-scrollbar flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" onClick={() => choose(t.id)} aria-current={tab === t.id ? 'page' : undefined}
+        {TABS.map((t, i) => (
+          <div key={t.id} className="contents">
+          {(i === 0 || TABS[i - 1].group !== t.group) && <p className="hidden px-2 pt-3 text-xs font-bold uppercase tracking-wide text-muted first:pt-0 lg:block">{t.group}</p>}
+          <button type="button" onClick={() => choose(t.id)} aria-current={tab === t.id ? 'page' : undefined}
             className={`flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-left font-semibold transition ${tab === t.id ? 'bg-brand-600 text-white shadow-soft' : 'bg-[rgb(var(--surface))] ring-1 ring-[rgb(var(--line))] hover:bg-brand-50 dark:hover:bg-brand-950'}`}>
             <t.icon className="h-5 w-5 shrink-0" aria-hidden /> {t.name}
           </button>
+          </div>
         ))}
         <p className="hidden items-start gap-2 rounded-2xl bg-brand-50 p-4 text-xs text-brand-900 dark:bg-brand-950 dark:text-brand-100 lg:flex">
           <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden /> Semua pengiraan dibuat dalam peranti anda. Tiada data dihantar atau disimpan.
