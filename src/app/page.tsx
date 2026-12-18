@@ -23,6 +23,7 @@ import { EmergencyBox } from '@/components/ui/Notices';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { TrackedLink } from '@/components/ui/TrackedLink';
 import { HoursTable } from '@/components/ui/HoursTable';
+import { GoogleReviewCard } from '@/components/ui/GoogleReview';
 
 export const metadata = pageMeta({
   title: `${CLINIC.name} – Klinik Keluarga di Taman Jernang Jaya, Kajang`,
@@ -284,6 +285,13 @@ export default async function HomePage() {
           <div className="mt-8 text-center">
             <Link href="/info-kesihatan" className="btn-primary">Lihat semua {ARTICLES.length} topik <ArrowRight className="h-5 w-5" aria-hidden /></Link>
           </div>
+        </div>
+      </section>
+
+      {/* ============================ ULASAN GOOGLE ============================ */}
+      <section className="pt-14 sm:pt-20" aria-labelledby="ulasan">
+        <div className="container-x">
+          <GoogleReviewCard source="home" headingId="ulasan" layout="wide" />
         </div>
       </section>
 

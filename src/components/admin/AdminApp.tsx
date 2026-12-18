@@ -207,6 +207,7 @@ type Summary = { totals: Record<string, number>; quiz_avg: number | null; top: R
 const KPI: [string, string][] = [
   ['page_view', 'Paparan halaman'], ['article_view', 'Artikel dibaca'], ['search', 'Carian'], ['game_play', 'Permainan dimainkan'],
   ['quiz_complete', 'Kuiz diselesaikan'], ['whatsapp_click', 'Klik WhatsApp'], ['call_click', 'Klik telefon'], ['navigation_click', 'Klik navigasi'], ['promo_click', 'Klik promosi'],
+  ['review_click', 'Klik Ulasan Google'],
 ];
 function Stats({ sb }: { sb: SupabaseClient }) {
   const [days, setDays] = useState(30);
@@ -241,7 +242,7 @@ function Stats({ sb }: { sb: SupabaseClient }) {
       {empty && <p className="card p-8 text-center text-muted">Belum ada data penggunaan untuk tempoh ini. Statistik akan muncul selepas laman web digunakan oleh orang ramai.</p>}
       {data && !empty && (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {KPI.map(([k, label]) => (
               <div key={k} className="card p-4"><p className="text-xs text-muted">{label}</p><p className="text-2xl font-extrabold tabular-nums">{(data.totals[k] || 0).toLocaleString('ms-MY')}</p></div>
             ))}
@@ -262,6 +263,7 @@ function Stats({ sb }: { sb: SupabaseClient }) {
             <Top ev="promo_click" title="Prestasi promosi (klik)" map={(t) => promoNames[t] || t} />
             <Top ev="whatsapp_click" title="Sumber klik WhatsApp" />
             <Top ev="page_view" title="Halaman paling dilawati" />
+            <Top ev="review_click" title="Sumber klik Ulasan Google" />
           </div>
         </>
       )}

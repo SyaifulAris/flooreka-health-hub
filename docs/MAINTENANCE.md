@@ -107,3 +107,12 @@ Untuk menjana semula data awal pangkalan data: `npx tsx scripts/gen-seed.ts` →
 
 - **Awam (`/kalkulator`)**: kalkulator asas + saringan (asma, FINDRISC, STOP-BANG, IPSS, PHQ-9, GAD-7). Tiada keputusan makmal atau IC diminta; jawapan tidak dihantar atau disimpan. PHQ-9 soalan 9 memaparkan talian sokongan (999, HEAL 15555, Befrienders KL) – semak nombor/waktu setiap tahun.
 - **Klinikal (`/kalkulator/klinikal`, terbuka kepada umum, `noindex`; tab "Dos Ubat Kanak-kanak" di `/kalkulator`)** – pengguna perlu tekan "Saya faham" dahulu: dos ubat pediatrik, resusitasi & saluran udara, cecair, denggi, eGFR, FIB-4, Framingham, CHA₂DS₂-VASc/HAS-BLED, Alvarado. Data dos dalam `src/lib/clinical-calc.ts` (diadaptasi daripada KK Buloh Kasap); ujian formula: `npx tsx scripts/test-clinical.ts`.
+
+## Ulasan Google
+
+- Butang **Tulis ulasan Google** ada di laman utama, halaman Hubungi Kami dan footer. Ia membuka terus kotak ulasan di profil Google "Poliklinik Flooreka • Teras Jernang".
+- Pautan pendek untuk QR, WhatsApp atau SMS: `https://flooreka-health-hub.vercel.app/ulasan` (juga `/review`).
+- Mod Ruang Menunggu memaparkan QR ketiga, "Ulasan Google".
+- Bilangan klik dilihat di Admin → Statistik ("Klik Ulasan Google"). Hanya kiraan agregat direkodkan.
+- Jemput **semua** pesakit secara neutral. Jangan beri ganjaran, diskaun atau hadiah untuk ulasan, jangan minta bintang tertentu, dan jangan tulis ulasan bagi pihak pesakit. Ini melanggar dasar Google dan boleh menyebabkan ulasan dipadam.
+- Jika profil Google berubah, tetapkan `NEXT_PUBLIC_GOOGLE_PLACE_ID` (dan `NEXT_PUBLIC_GOOGLE_CID`) di Vercel, kemudian deploy semula.

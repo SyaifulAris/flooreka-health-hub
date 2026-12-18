@@ -395,11 +395,15 @@ create policy "slaid: staf tulis" on public.waiting_room_slides for all to authe
 -- -----------------------------------------------------------------------------
 create table if not exists public.analytics_events (
   id bigserial primary key,
-  event text not null check (event in ('page_view','article_view','search','game_play','quiz_complete','whatsapp_click','call_click','navigation_click','promo_click','tip_share')),
+  event text not null check (event in ('page_view','article_view','search','game_play','quiz_complete','whatsapp_click','call_click','navigation_click','promo_click','tip_share','review_click')),
   target text not null default '' check (char_length(target) <= 80),
   value int check (value between 0 and 100),
   created_at timestamptz not null default now()
 );
+-- Kemas kini: benarkan 'review_click' (klik butang Ulasan Google) pada pangkalan data sedia ada.
+alter table public.analytics_events drop constraint if exists analytics_events_event_check;
+alter table public.analytics_events add constraint analytics_events_event_check
+  check (event in ('page_view','article_view','search','game_play','quiz_complete','whatsapp_click','call_click','navigation_click','promo_click','tip_share','review_click'));
 create index if not exists analytics_events_created_idx on public.analytics_events (created_at);
 create index if not exists analytics_events_event_idx on public.analytics_events (event, created_at);
 alter table public.analytics_events enable row level security;

@@ -9,6 +9,7 @@ import { EmergencyBox } from '@/components/ui/Notices';
 import { WA_CATEGORIES, waLink } from '@/lib/whatsapp';
 import { Icon } from '@/components/ui/Icon';
 import { CLINIC_PHOTOS } from '@/config/clinic-settings';
+import { GoogleReviewCard } from '@/components/ui/GoogleReview';
 
 export const metadata = pageMeta({
   title: 'Hubungi Kami & Lokasi – Klinik di Taman Jernang Jaya, Kajang',
@@ -63,6 +64,7 @@ export default function ContactPage() {
             </ul>
             <p className="mt-4 flex gap-2 text-sm text-muted"><ShieldAlert className="h-4 w-4 shrink-0" aria-hidden /> Demi privasi anda, jangan hantar nombor kad pengenalan atau keputusan ujian perubatan melalui WhatsApp atau laman web.</p>
           </div>
+          <GoogleReviewCard source="contact" />
         </div>
         {CLINIC_PHOTOS.length > 0 && (
           <section className="lg:col-span-2" aria-labelledby="galeri">

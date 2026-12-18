@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import './globals.css';
-import { CLINIC, FULL_ADDRESS, GEO, MAP_LINKS, SITE_URL, SOCIAL_LINKS } from '@/lib/clinic';
+import { CLINIC, FULL_ADDRESS, GEO, GOOGLE_LINKS, MAP_LINKS, SITE_URL, SOCIAL_LINKS } from '@/lib/clinic';
 import { jsonLd } from '@/lib/seo';
 import { Providers } from '@/components/layout/Providers';
 import { Header } from '@/components/layout/Header';
@@ -104,7 +104,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     areaServed: { '@type': 'City', name: 'Kajang' },
     medicalSpecialty: 'PrimaryCare',
     ...(openingHoursSpecification?.length ? { openingHoursSpecification } : {}),
-    ...(SOCIAL_LINKS.length ? { sameAs: SOCIAL_LINKS } : {}),
+    sameAs: [GOOGLE_LINKS.profile, ...SOCIAL_LINKS],
     contactPoint: { '@type': 'ContactPoint', telephone: CLINIC.phoneIntl, contactType: 'customer service', availableLanguage: ['ms', 'en'] },
   };
   const siteLd = {

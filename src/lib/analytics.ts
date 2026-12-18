@@ -8,7 +8,7 @@ import { getSupabase } from './supabase';
  */
 export type AnalyticsEvent =
   | 'page_view' | 'article_view' | 'search' | 'game_play' | 'quiz_complete'
-  | 'whatsapp_click' | 'call_click' | 'navigation_click' | 'promo_click' | 'tip_share';
+  | 'whatsapp_click' | 'call_click' | 'navigation_click' | 'promo_click' | 'tip_share' | 'review_click';
 
 const sent = new Set<string>();
 

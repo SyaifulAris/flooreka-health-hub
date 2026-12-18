@@ -48,6 +48,7 @@ export function WaitingDisplay() {
   useEffect(() => { setOrigin(window.location.origin); setMounted(true); }, []);
   const siteQR = useQR(origin ? `${origin}/?source=qr-ruang-menunggu` : '');
   const waQR = useQR(waLink());
+  const reviewQR = useQR(origin ? `${origin}/ulasan` : '');
 
   const slides = useMemo<Slide[]>(() => {
     const tips = [...TIPS, ...extraTips];
@@ -194,7 +195,7 @@ export function WaitingDisplay() {
           </div>
         </div>
         <div className="flex items-end gap-[2vw]">
-          {[{ src: siteQR, label: 'Laman web & permainan' }, { src: waQR, label: `WhatsApp ${CLINIC.phoneDisplay}` }].map((q) => (
+          {[{ src: siteQR, label: 'Laman web & permainan' }, { src: waQR, label: `WhatsApp ${CLINIC.phoneDisplay}` }, { src: reviewQR, label: 'Ulasan Google' }].map((q) => (
             <figure key={q.label} className="text-center">
               <div className="rounded-2xl bg-white p-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

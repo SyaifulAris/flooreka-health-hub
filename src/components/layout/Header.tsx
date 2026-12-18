@@ -101,7 +101,7 @@ export function Header() {
           {settings.emergencyBanner}
         </div>
       )}
-      <div className="hidden bg-brand-900 text-brand-50 md:block">
+      <aside className="hidden bg-brand-900 text-brand-50 md:block" aria-label="Maklumat ringkas klinik">
         <div className="container-x flex h-10 items-center justify-between gap-4 text-sm">
           <div className="flex items-center gap-5">
             <OpenStatusBadge />
@@ -114,7 +114,7 @@ export function Header() {
           </div>
           <LangToggle className="border-white/25 [&_button[aria-pressed=false]]:hover:bg-white/10" />
         </div>
-      </div>
+      </aside>
       <header
         className={`sticky top-0 z-40 border-b transition-colors duration-300 border-line ${
           scrolled ? 'bg-[rgb(var(--surface)/0.92)] shadow-soft backdrop-blur-md' : 'bg-[rgb(var(--surface))]'

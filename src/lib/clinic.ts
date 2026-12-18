@@ -31,11 +31,28 @@ export const GEO = (() => {
   return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
 })();
 
+/**
+ * Profil Perniagaan Google klinik ("Poliklinik Flooreka • Teras Jernang").
+ * Place ID disahkan Disember 2026 (alamat sepadan: No 43 GF, Jalan Jernang Jaya 1).
+ * Boleh diganti melalui NEXT_PUBLIC_GOOGLE_PLACE_ID jika profil berubah.
+ */
+export const GOOGLE_PLACE_ID = (process.env.NEXT_PUBLIC_GOOGLE_PLACE_ID || 'ChIJk6ZrnN_JzTERUbcSPnsZQvE').trim();
+export const GOOGLE_CID = (process.env.NEXT_PUBLIC_GOOGLE_CID || '17384485528716621649').trim();
+export const GOOGLE_LINKS = {
+  /** Terus buka kotak "Tulis ulasan" (perlu log masuk akaun Google). */
+  writeReview: `https://search.google.com/local/writereview?placeid=${encodeURIComponent(GOOGLE_PLACE_ID)}`,
+  /** Senarai ulasan sedia ada. */
+  reviews: `https://search.google.com/local/reviews?placeid=${encodeURIComponent(GOOGLE_PLACE_ID)}`,
+  /** Profil klinik di Google Maps. */
+  profile: GOOGLE_CID ? `https://maps.google.com/?cid=${GOOGLE_CID}` : `https://www.google.com/maps/place/?q=place_id:${encodeURIComponent(GOOGLE_PLACE_ID)}`,
+};
+
 const mapQuery = GEO ? `${GEO.lat},${GEO.lng}` : `${CLINIC.name}, ${FULL_ADDRESS}`;
+const placeParam = (key: string) => (GOOGLE_PLACE_ID ? `&${key}=${encodeURIComponent(GOOGLE_PLACE_ID)}` : '');
 export const MAP_LINKS = {
   embed: `https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}&output=embed`,
-  view: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`,
-  directions: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapQuery)}`,
+  view: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}${placeParam('query_place_id')}`,
+  directions: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapQuery)}${placeParam('destination_place_id')}`,
   waze: GEO
     ? `https://waze.com/ul?ll=${GEO.lat},${GEO.lng}&navigate=yes`
     : `https://waze.com/ul?q=${encodeURIComponent(FULL_ADDRESS)}&navigate=yes`,

@@ -2,6 +2,9 @@
 // Mesti sepadan dengan src/config/supabase-public.ts
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://opejbgxsjcyocquvnbbw.supabase.co';
 const supabaseHost = supabaseUrl ? new URL(supabaseUrl).origin : '';
+// Mesti sepadan dengan GOOGLE_PLACE_ID dalam src/lib/clinic.ts
+const googlePlaceId = (process.env.NEXT_PUBLIC_GOOGLE_PLACE_ID || 'ChIJk6ZrnN_JzTERUbcSPnsZQvE').trim();
+const GOOGLE_REVIEW_URL = `https://search.google.com/local/writereview?placeid=${encodeURIComponent(googlePlaceId)}`;
 
 const csp = [
   "default-src 'self'",
@@ -30,6 +33,9 @@ const nextConfig = {
       { source: '/pendaftar', destination: '/admin', permanent: false },
       { source: '/login', destination: '/admin', permanent: false },
       { source: '/klinikal', destination: '/kalkulator/klinikal', permanent: false },
+      // Pautan pendek ke kotak "Tulis ulasan" Google (untuk QR, WhatsApp, SMS). Place ID sama seperti src/lib/clinic.ts.
+      { source: '/ulasan', destination: GOOGLE_REVIEW_URL, permanent: false },
+      { source: '/review', destination: GOOGLE_REVIEW_URL, permanent: false },
     ];
   },
   async headers() {

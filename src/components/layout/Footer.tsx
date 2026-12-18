@@ -1,9 +1,10 @@
 import Link from 'next/link';
-import { Phone, MapPin, Siren, ShieldCheck, LogIn } from 'lucide-react';
-import { CLINIC, FULL_ADDRESS } from '@/lib/clinic';
+import { Phone, MapPin, Siren, ShieldCheck, LogIn, Star } from 'lucide-react';
+import { CLINIC, FULL_ADDRESS, GOOGLE_LINKS } from '@/lib/clinic';
 import { T } from '@/lib/i18n';
 import { waLink } from '@/lib/whatsapp';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
+import { TrackedLink } from '../ui/TrackedLink';
 
 const cols = [
   {
@@ -60,9 +61,20 @@ export function Footer() {
               </a>
             </p>
           </div>
-          <a href={waLink()} target="_blank" rel="noopener noreferrer" className="btn-wa">
-            <WhatsAppIcon /> <T k="common.whatsapp" />
-          </a>
+          <div className="flex flex-wrap gap-3">
+            <a href={waLink()} target="_blank" rel="noopener noreferrer" className="btn-wa">
+              <WhatsAppIcon /> <T k="common.whatsapp" />
+            </a>
+            <TrackedLink
+              href={GOOGLE_LINKS.writeReview}
+              external
+              event="review_click"
+              target="tulis-footer"
+              className="btn border border-white/30 text-white hover:bg-white/10"
+            >
+              <Star className="h-5 w-5" aria-hidden /> Tulis Ulasan Google<span className="sr-only"> (dibuka dalam tab baharu)</span>
+            </TrackedLink>
+          </div>
         </div>
         <div className="grid gap-8 sm:grid-cols-3">
           {cols.map((c) => (
