@@ -1,6 +1,6 @@
 'use client';
 /**
- * KALKULATOR KLINIKAL – untuk anggota kesihatan berdaftar sahaja (dalam portal /admin).
+ * KALKULATOR KLINIKAL – rujukan untuk anggota kesihatan (halaman awam /kalkulator/klinikal).
  * Diadaptasi daripada kalkulator Klinik Kesihatan Buloh Kasap (kkbulohkasap.com) dan
  * rujukan yang dinyatakan pada setiap kalkulator. Semua pengiraan dalam pelayar;
  * tiada input pesakit dihantar atau disimpan. Sahkan semua dos secara klinikal.
@@ -455,6 +455,41 @@ const TABS: { id: string; name: string; icon: typeof Pill; group: string; paeds?
   { id: 'alvarado', name: 'Apendisitis (Alvarado)', icon: Stethoscope, group: 'Penyakit' },
 ];
 
+/** Kalkulator dos pediatrik berdiri sendiri (untuk tab "Ubat Kanak-kanak" di /kalkulator). */
+export function PaedsDoseCalculator() {
+  const [child, setChild] = useState<Child>({ years: '', months: '', weight: '' });
+  return (
+    <div className="space-y-5">
+      <ChildPanel child={child} setChild={setChild} />
+      <PaedsDoses child={child} />
+    </div>
+  );
+}
+
+const ACK_KEY = 'fhh-klinikal-faham';
+/** Pengakuan ringkas sebelum memaparkan dos (bukan log masuk). Diingat untuk sesi pelayar ini. */
+export function ClinicalAck({ children }: { children: ReactNode }) {
+  const [ok, setOk] = useState(false);
+  useEffect(() => {
+    try { if (sessionStorage.getItem(ACK_KEY) === '1') setOk(true); } catch {}
+  }, []);
+  if (ok) return <>{children}</>;
+  return (
+    <div className="rounded-3xl border border-amber-300 bg-amber-50 p-6 text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-50">
+      <p className="flex items-center gap-2 text-lg font-extrabold"><AlertTriangle className="h-5 w-5 shrink-0" aria-hidden /> Sebelum meneruskan</p>
+      <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm">
+        <li>Kalkulator ini ialah rujukan untuk doktor dan anggota kesihatan. Ia tidak menggantikan pemeriksaan doktor.</li>
+        <li>Dos antibiotik, steroid dan ubat kecemasan mesti ditentukan oleh doktor. Jangan beri ubat ini kepada anak tanpa preskripsi.</li>
+        <li>Ibu bapa: ikut dos pada label ubat atau preskripsi, dan tanya doktor atau ahli farmasi jika ragu-ragu.</li>
+        <li>Kecemasan (sukar bernafas, sawan, tidak sedarkan diri, terlebih dos): hubungi <strong>999</strong> segera.</li>
+      </ul>
+      <button type="button" className="btn-primary mt-5" onClick={() => { try { sessionStorage.setItem(ACK_KEY, '1'); } catch {} setOk(true); }}>
+        Saya faham, teruskan
+      </button>
+    </div>
+  );
+}
+
 export default function ClinicalCalculators() {
   const [tab, setTab] = useState('dos-pediatrik');
   const [child, setChild] = useState<Child>({ years: '', months: '', weight: '' });
@@ -475,10 +510,11 @@ export default function ClinicalCalculators() {
       <div className="flex gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-50" role="note">
         <AlertTriangle className="h-5 w-5 shrink-0" aria-hidden />
         <div className="text-sm">
-          <p className="font-bold">Untuk anggota kesihatan berdaftar sahaja – rujukan klinikal, bukan pengganti pertimbangan klinikal.</p>
+          <p className="font-bold">Rujukan klinikal untuk doktor dan anggota kesihatan – bukan pengganti pemeriksaan dan pertimbangan klinikal.</p>
           <p>Sahkan setiap dos dengan rujukan rasmi (MPP 5th Ed, APLS, CPG KKM, sisipan produk). Input pesakit tidak disimpan; jangan masukkan nama atau nombor kad pengenalan. Diadaptasi daripada kalkulator Klinik Kesihatan Buloh Kasap.</p>
         </div>
       </div>
+      <ClinicalAck>
       <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
         <nav aria-label="Pilih kalkulator klinikal" className="no-scrollbar flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
           {TABS.map((t, i) => (
@@ -497,6 +533,7 @@ export default function ClinicalCalculators() {
           {body[tab]}
         </section>
       </div>
+      </ClinicalAck>
     </div>
   );
 }

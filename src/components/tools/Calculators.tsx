@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { num, Field, Result, Limits } from './calc-ui';
-import { Scale, Ruler, Activity, Cake, Baby, HeartPulse, AlertTriangle, ShieldCheck, Wind, Droplets, MoonStar, Brain, CloudRain, Pill, Waves } from 'lucide-react';
+import { Scale, Ruler, Activity, Cake, Baby, HeartPulse, AlertTriangle, ShieldCheck, Wind, Droplets, MoonStar, Brain, CloudRain, Pill, Waves, Stethoscope } from 'lucide-react';
 import { Asthma, DiabetesRisk, StopBang, Ipss, Phq9, Gad7, PaedsMedsInfo } from './screeners';
 
 const TABS = [
@@ -17,7 +17,7 @@ const TABS = [
   { id: 'prostat', name: 'Simptom Prostat (IPSS)', icon: Waves, group: 'Saringan penyakit' },
   { id: 'kemurungan', name: 'Kemurungan (PHQ-9)', icon: CloudRain, group: 'Saringan penyakit' },
   { id: 'kebimbangan', name: 'Kebimbangan (GAD-7)', icon: Brain, group: 'Saringan penyakit' },
-  { id: 'ubat-kanak-kanak', name: 'Ubat Kanak-kanak', icon: Pill, group: 'Ubat' },
+  { id: 'ubat-kanak-kanak', name: 'Dos Ubat Kanak-kanak', icon: Pill, group: 'Ubat' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -285,6 +285,9 @@ export function Calculators() {
           </button>
           </div>
         ))}
+        <a href="/kalkulator/klinikal" className="flex shrink-0 items-center gap-3 rounded-2xl border-2 border-dashed border-brand-300 px-4 py-3 text-left text-sm font-semibold text-brand-800 hover:bg-brand-50 dark:border-brand-700 dark:text-brand-200 dark:hover:bg-brand-950 lg:mt-2">
+          <Stethoscope className="h-5 w-5 shrink-0" aria-hidden /> Kalkulator Klinikal →
+        </a>
         <p className="hidden items-start gap-2 rounded-2xl bg-brand-50 p-4 text-xs text-brand-900 dark:bg-brand-950 dark:text-brand-100 lg:flex">
           <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden /> Semua pengiraan dibuat dalam peranti anda. Tiada data dihantar atau disimpan.
         </p>

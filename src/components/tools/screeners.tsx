@@ -6,7 +6,8 @@
  * - Keputusan ialah panduan saringan, bukan diagnosis.
  */
 import { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowRight, LogIn, RotateCcw } from 'lucide-react';
+import { AlertTriangle, ArrowRight, RotateCcw, Stethoscope } from 'lucide-react';
+import { ClinicalAck, PaedsDoseCalculator } from '../clinical/ClinicalCalculators';
 import { Choice, CrisisBox, Field, Limits, Result, ScoreBar, YES_NO, num } from './calc-ui';
 import { waLink } from '@/lib/whatsapp';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
@@ -407,13 +408,12 @@ export function Gad7() {
 export function PaedsMedsInfo() {
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl bg-brand-50 p-5 text-brand-950 ring-1 ring-brand-200 dark:bg-brand-950 dark:text-brand-50 dark:ring-brand-800">
-        <p className="font-bold">Kalkulator dos ubat kanak-kanak untuk anggota kesihatan</p>
-        <p className="mt-1 text-sm">Kalkulator dos lengkap (termasuk antibiotik, steroid, cecair dan dos kecemasan) disediakan untuk doktor dan anggota kesihatan klinik sahaja, kerana dos ubat preskripsi mesti ditentukan selepas pemeriksaan.</p>
-        <a href="/admin?bahagian=klinikal" className="btn-primary mt-3 min-h-[44px]" rel="nofollow">
-          <LogIn className="h-4 w-4" aria-hidden /> Log masuk Kalkulator Klinikal <ArrowRight className="h-4 w-4" aria-hidden />
+      <ClinicalAck>
+        <PaedsDoseCalculator />
+        <a href="/kalkulator/klinikal" className="btn-soft mt-5 min-h-[44px]">
+          <Stethoscope className="h-4 w-4" aria-hidden /> Kalkulator Klinikal lain: resusitasi, cecair, denggi, eGFR, risiko CVD <ArrowRight className="h-4 w-4" aria-hidden />
         </a>
-      </div>
+      </ClinicalAck>
       <section aria-labelledby="ibubapa-h">
         <h3 id="ibubapa-h" className="text-lg">Panduan selamat untuk ibu bapa</h3>
         <ul className="prose-health mt-2">

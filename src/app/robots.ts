@@ -3,7 +3,7 @@ import { SITE_URL } from '@/lib/clinic';
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: '*', allow: '/', disallow: ['/admin', '/klinikal', '/ruang-menunggu/paparan'] }],
+    rules: [{ userAgent: '*', allow: '/', disallow: ['/admin', '/ruang-menunggu/paparan'] }],
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,
   };

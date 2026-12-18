@@ -28,17 +28,15 @@ export const ROLE_LABEL: Record<Role, string> = {
 };
 export const ROLE_HELP: Record<Role, string> = {
   superadmin: 'Semua kuasa, termasuk urus pengguna & jemputan.',
-  admin: 'Terbit kandungan kesihatan, urus maklumat klinik dan guna Kalkulator Klinikal.',
+  admin: 'Terbit kandungan kesihatan dan urus maklumat klinik.',
   pendaftar: 'Promosi & pengumuman, waktu operasi, perkhidmatan, doktor, ruang menunggu; sedia draf kandungan.',
-  klinikal: 'Kalkulator Klinikal sahaja (dos ubat pediatrik, resusitasi, eGFR, CVD, denggi dan lain-lain).',
+  klinikal: 'Peranan lama – Kalkulator Klinikal kini terbuka kepada umum di /kalkulator/klinikal.',
   editor: 'Sedia draf kandungan kesihatan untuk disemak doktor.',
 };
 /** Boleh terbit kandungan kesihatan & padam */
 export const isAdminRole = (r: Role) => r === 'superadmin' || r === 'admin';
 /** Boleh urus maklumat klinik (promosi, pengumuman, waktu operasi, perkhidmatan, doktor) */
 export const isManagerRole = (r: Role) => r === 'superadmin' || r === 'admin' || r === 'pendaftar';
-/** Boleh guna Kalkulator Klinikal */
-export const isClinicalRole = (r: Role) => r === 'superadmin' || r === 'admin' || r === 'klinikal';
 
 /**
  * manage   – superadmin/admin/pendaftar tulis & padam; editor lihat sahaja

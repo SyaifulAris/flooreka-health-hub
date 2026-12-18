@@ -81,7 +81,6 @@ Selepas sebarang perubahan kod: `npm run check:content && npm run build`, kemudi
 | **Superadmin** | Semua, termasuk jemput kakitangan, tukar peranan dan padam akaun |
 | **Admin** (doktor penyemak) | Terbit artikel/hebahan/kuiz/tip + semua kuasa pendaftar |
 | **Pendaftar** (kaunter) | Promosi & pengumuman (termasuk cuti umum), waktu operasi & hebahan kecemasan, perkhidmatan, doktor, slaid ruang menunggu; sedia DRAF kandungan kesihatan |
-| **Anggota klinikal** (doktor/MA/JM) | Kalkulator Klinikal sahaja (`/klinikal`) |
 | **Editor** | Sedia draf kandungan kesihatan sahaja |
 
 **Menambah kakitangan:** superadmin → *Pengguna & Jemputan* → isi nama, emel, peranan → *Cipta jemputan* → kongsi kod melalui WhatsApp.
@@ -107,4 +106,4 @@ Untuk menjana semula data awal pangkalan data: `npx tsx scripts/gen-seed.ts` →
 ## Kalkulator
 
 - **Awam (`/kalkulator`)**: kalkulator asas + saringan (asma, FINDRISC, STOP-BANG, IPSS, PHQ-9, GAD-7). Tiada keputusan makmal atau IC diminta; jawapan tidak dihantar atau disimpan. PHQ-9 soalan 9 memaparkan talian sokongan (999, HEAL 15555, Befrienders KL) – semak nombor/waktu setiap tahun.
-- **Klinikal (`/klinikal`, log masuk superadmin/admin/klinikal)**: dos ubat pediatrik, resusitasi & saluran udara, cecair, denggi, eGFR, FIB-4, Framingham, CHA₂DS₂-VASc/HAS-BLED, Alvarado. Data dos dalam `src/lib/clinical-calc.ts` (diadaptasi daripada KK Buloh Kasap); ujian formula: `npx tsx scripts/test-clinical.ts`.
+- **Klinikal (`/kalkulator/klinikal`, terbuka kepada umum, `noindex`; tab "Dos Ubat Kanak-kanak" di `/kalkulator`)** – pengguna perlu tekan "Saya faham" dahulu: dos ubat pediatrik, resusitasi & saluran udara, cecair, denggi, eGFR, FIB-4, Framingham, CHA₂DS₂-VASc/HAS-BLED, Alvarado. Data dos dalam `src/lib/clinical-calc.ts` (diadaptasi daripada KK Buloh Kasap); ujian formula: `npx tsx scripts/test-clinical.ts`.
