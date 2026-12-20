@@ -58,10 +58,23 @@ export const MAP_LINKS = {
     : `https://waze.com/ul?q=${encodeURIComponent(FULL_ADDRESS)}&navigate=yes`,
 };
 
-export const SOCIAL_LINKS = (process.env.NEXT_PUBLIC_CLINIC_SOCIAL_LINKS || '')
-  .split(',')
+/** Akaun media sosial rasmi klinik (disahkan pemilik laman, Disember 2026). Boleh diganti melalui NEXT_PUBLIC_CLINIC_SOCIAL_LINKS (dipisah koma). */
+const DEFAULT_SOCIAL_LINKS = [
+  'https://www.facebook.com/p/Poliklinik-Flooreka-TJ-Bangi-61572656283250/',
+  'https://www.youtube.com/@PoliklinikFloorekaTerasJEr',
+];
+export const SOCIAL_LINKS = (process.env.NEXT_PUBLIC_CLINIC_SOCIAL_LINKS?.trim() ? process.env.NEXT_PUBLIC_CLINIC_SOCIAL_LINKS.split(',') : DEFAULT_SOCIAL_LINKS)
   .map((s) => s.trim())
   .filter((s) => /^https:\/\//.test(s));
+
+export function socialLabel(url: string): { name: 'Facebook' | 'YouTube' | 'Instagram' | 'TikTok' | 'Pautan'; label: string } {
+  const h = (() => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } })();
+  if (h.endsWith('facebook.com')) return { name: 'Facebook', label: 'Facebook Poliklinik Flooreka' };
+  if (h.endsWith('youtube.com')) return { name: 'YouTube', label: 'YouTube Poliklinik Flooreka' };
+  if (h.endsWith('instagram.com')) return { name: 'Instagram', label: 'Instagram Poliklinik Flooreka' };
+  if (h.endsWith('tiktok.com')) return { name: 'TikTok', label: 'TikTok Poliklinik Flooreka' };
+  return { name: 'Pautan', label: h || 'Pautan' };
+}
 
 export const DAY_NAMES_MS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
 export const DAY_NAMES_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

@@ -14,7 +14,7 @@ import { DAY_NAMES_EN } from '@/lib/clinic';
 export const revalidate = 3600;
 
 const description =
-  'Poliklinik Flooreka Teras Jernang, Taman Jernang Jaya, 43000 Kajang, Selangor. Info kesihatan dalam Bahasa Melayu, permainan pendidikan kesihatan kanak-kanak, kuiz, kalkulator kesihatan dan hubungan WhatsApp klinik.';
+  'Poliklinik Flooreka Teras Jernang (TJ Bangi), Taman Jernang Jaya, 43000 Kajang, Selangor – dibuka setiap hari. Info kesihatan dalam Bahasa Melayu, permainan pendidikan kesihatan kanak-kanak, kuiz, kalkulator kesihatan dan hubungan WhatsApp klinik.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -85,7 +85,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     '@type': ['MedicalClinic', 'LocalBusiness'],
     '@id': `${SITE_URL}/#clinic`,
     name: CLINIC.name,
-    alternateName: ['Poliklinik Flooreka', 'Flooreka Teras Jernang', 'Klinik Flooreka Kajang'],
+    alternateName: ['Poliklinik Flooreka • Teras Jernang', 'Poliklinik Flooreka TJ Bangi', 'Poliklinik Flooreka', 'Flooreka Teras Jernang', 'Klinik Flooreka Kajang'],
     slogan: CLINIC.tagline,
     url: SITE_URL,
     logo: `${SITE_URL}/logo/flooreka-teras-jernang.png`,
@@ -101,7 +101,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     },
     ...(GEO ? { geo: { '@type': 'GeoCoordinates', latitude: GEO.lat, longitude: GEO.lng } } : {}),
     hasMap: MAP_LINKS.view,
-    areaServed: { '@type': 'City', name: 'Kajang' },
+    areaServed: [{ '@type': 'City', name: 'Kajang' }, { '@type': 'City', name: 'Bangi' }, { '@type': 'Place', name: 'Teras Jernang' }],
     medicalSpecialty: 'PrimaryCare',
     ...(openingHoursSpecification?.length ? { openingHoursSpecification } : {}),
     sameAs: [GOOGLE_LINKS.profile, ...SOCIAL_LINKS],

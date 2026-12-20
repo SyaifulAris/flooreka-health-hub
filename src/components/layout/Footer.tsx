@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { Phone, MapPin, Siren, ShieldCheck, LogIn, Star } from 'lucide-react';
-import { CLINIC, FULL_ADDRESS, GOOGLE_LINKS } from '@/lib/clinic';
+import { Phone, MapPin, Siren, ShieldCheck, LogIn, Star, Facebook, Youtube, Instagram, Link2 } from 'lucide-react';
+import { CLINIC, FULL_ADDRESS, GOOGLE_LINKS, SOCIAL_LINKS, socialLabel } from '@/lib/clinic';
 import { T } from '@/lib/i18n';
 import { waLink } from '@/lib/whatsapp';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
@@ -75,6 +75,23 @@ export function Footer() {
               <Star className="h-5 w-5" aria-hidden /> Tulis Ulasan Google<span className="sr-only"> (dibuka dalam tab baharu)</span>
             </TrackedLink>
           </div>
+          {SOCIAL_LINKS.length > 0 && (
+            <ul className="mt-5 flex flex-wrap items-center gap-2" aria-label="Media sosial klinik">
+              <li className="mr-1 text-sm font-semibold text-white/80">Ikuti kami:</li>
+              {SOCIAL_LINKS.map((url) => {
+                const { name, label } = socialLabel(url);
+                const Icon = name === 'Facebook' ? Facebook : name === 'YouTube' ? Youtube : name === 'Instagram' ? Instagram : Link2;
+                return (
+                  <li key={url}>
+                    <a href={url} target="_blank" rel="noopener noreferrer me" className="inline-flex h-11 items-center gap-2 rounded-full border border-white/25 px-4 text-sm font-semibold text-white hover:bg-white/10">
+                      <Icon className="h-4 w-4" aria-hidden /> {name}
+                      <span className="sr-only">: {label} (dibuka dalam tab baharu)</span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
         <div className="grid gap-8 sm:grid-cols-3">
           {cols.map((c) => (
