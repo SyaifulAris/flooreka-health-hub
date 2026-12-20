@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Calculator, Download, EyeOff, Gamepad2, MapPin, RefreshCw, Siren, Tag, X } from 'lucide-react';
+import { BookOpen, Calculator, Download, EyeOff, Gamepad2, MapPin, RefreshCw, Siren, Tag, Volume2, VolumeX, X } from 'lucide-react';
 import { useLang } from '@/lib/i18n';
 import { track } from '@/lib/analytics';
 
@@ -70,6 +70,7 @@ const LINKS = [
 
 const KEY = 'fhh-salikin';
 const GREETED = 'fhh-salikin-sapa';
+const VOICE = 'fhh-salikin-suara';
 const reduceMotion = () =>
   typeof window !== 'undefined' &&
   (document.documentElement.classList.contains('reduce-motion') || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -80,6 +81,48 @@ function greeting(lang: 'ms' | 'en') {
   return h < 12 ? 'Selamat pagi!' : h < 14 ? 'Selamat tengah hari!' : h < 19 ? 'Selamat petang!' : 'Selamat malam!';
 }
 
+/* ---------- Mulut bercakap: tampalan kecil di atas lukisan asal (buka → separuh → tutup) ---------- */
+type MouthFrame = 'buka' | 'separuh' | 'tutup';
+const MOUTH_POS = {
+  figura: { left: 46.263, top: 22.778, width: 25.267, height: 6.528, prefix: 'salikin-mulut' },
+  kepala: { left: 39.583, top: 67.708, width: 29.688, height: 19.792, prefix: 'salikin-kepala-mulut' },
+} as const;
+function Mouth({ frame, kind }: { frame: MouthFrame; kind: keyof typeof MOUTH_POS }) {
+  const m = MOUTH_POS[kind];
+  return (
+    <>
+      {(['separuh', 'tutup'] as const).map((f) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={f}
+          src={`/images/${m.prefix}-${f}.webp`}
+          alt=""
+          aria-hidden
+          draggable={false}
+          className="pointer-events-none absolute select-none"
+          style={{ left: `${m.left}%`, top: `${m.top}%`, width: `${m.width}%`, height: `${m.height}%`, opacity: frame === f ? 1 : 0 }}
+        />
+      ))}
+    </>
+  );
+}
+
+/* ---------- Suara (Web Speech API, dalam peranti – tiada data dihantar) ---------- */
+const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined';
+function pickVoice(lang: 'ms' | 'en'): SpeechSynthesisVoice | null {
+  if (!canSpeak()) return null;
+  const vs = window.speechSynthesis.getVoices();
+  const order = lang === 'en' ? ['en-gb', 'en-us', 'en'] : ['ms-my', 'ms', 'id-id', 'id'];
+  for (const code of order) {
+    const c = vs.filter((v) => v.lang.replace('_', '-').toLowerCase().startsWith(code));
+    if (c.length) return c.find((v) => /osman|rizwan|ardi|male|lelaki|daniel/i.test(v.name)) ?? c.find((v) => v.localService) ?? c[0];
+  }
+  return null;
+}
+const forSpeech = (t: string) =>
+  t.replace(/\s*[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/gu, ', ').replace(/999/g, '9 9 9').replace(/[“”"]/g, '').replace(/\s[–-]\s/g, ', ')
+    .replace(/([.!?])\s*,/g, '$1').replace(/,\s*$/, '').replace(/\s+/g, ' ').trim();
+
 export function SalikinHelper() {
   const path = usePathname() || '/';
   const { lang } = useLang();
@@ -89,7 +132,12 @@ export function SalikinHelper() {
   const [auto, setAuto] = useState(false);
   const [tipIdx, setTipIdx] = useState(0);
   const [typed, setTyped] = useState('');
-  const [talking, setTalking] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [voiceOk, setVoiceOk] = useState(false);
+  const [mouth, setMouth] = useState<MouthFrame>('buka');
+  const talking = typing || speaking;
   const [lean, setLean] = useState(0);
   const [hint, setHint] = useState(false);
   const figRef = useRef<HTMLButtonElement>(null);
@@ -100,13 +148,15 @@ export function SalikinHelper() {
     const set = path === '/' ? HOME : TIPS.find((t) => path.startsWith(t.prefix))?.tips ?? OTHER;
     return set[lang];
   }, [path, lang]);
-  const msg = (tipIdx === 0 && path === '/' ? `${greeting(lang)} ` : '') + tips[tipIdx % tips.length];
+  const msgFor = useCallback((i: number) => (i === 0 && path === '/' ? `${greeting(lang)} ` : '') + tips[i % tips.length], [path, lang, tips]);
+  const msg = msgFor(tipIdx);
   const links = LINKS.filter((l) => !path.startsWith(l.href)).slice(0, 4);
 
   // Muncul selepas halaman siap dimuatkan; sapa sekali setiap sesi.
   useEffect(() => {
     let isMin = false;
-    try { isMin = localStorage.getItem(KEY) === 'min'; } catch {}
+    try { isMin = localStorage.getItem(KEY) === 'min'; setVoiceOn(localStorage.getItem(VOICE) === '1'); } catch {}
+    setVoiceOk(canSpeak());
     setMin(isMin);
     const t = setTimeout(() => {
       setReady(true);
@@ -125,6 +175,7 @@ export function SalikinHelper() {
   useEffect(() => {
     setTipIdx(0);
     if (firstPath.current) { firstPath.current = false; return; }
+    if (canSpeak()) window.speechSynthesis.cancel();
     setOpen(false);
     setHint(true);
   }, [path]);
@@ -138,18 +189,69 @@ export function SalikinHelper() {
 
   // Kesan menaip + "bercakap".
   useEffect(() => {
-    if (!open) { setTyped(''); setTalking(false); return; }
+    if (!open) { setTyped(''); setTyping(false); return; }
     if (reduceMotion()) { setTyped(msg); return; }
     let i = 0;
     setTyped('');
-    setTalking(true);
+    setTyping(true);
     const id = setInterval(() => {
       i += 2;
       setTyped(msg.slice(0, i));
-      if (i >= msg.length) { clearInterval(id); setTalking(false); }
+      if (i >= msg.length) { clearInterval(id); setTyping(false); }
     }, 30);
-    return () => { clearInterval(id); setTalking(false); };
+    return () => { clearInterval(id); setTyping(false); };
   }, [open, msg]);
+
+  // Mulut bergerak semasa bercakap (bingkai rawak supaya nampak semula jadi).
+  useEffect(() => {
+    if (!talking || reduceMotion()) { setMouth('buka'); return; }
+    let t: ReturnType<typeof setTimeout>;
+    let last: MouthFrame = 'buka';
+    const step = () => {
+      const opts: MouthFrame[] = last === 'tutup' ? ['separuh', 'buka'] : last === 'buka' ? ['separuh', 'tutup'] : ['tutup', 'buka', 'buka'];
+      last = opts[Math.floor(Math.random() * opts.length)];
+      setMouth(last);
+      t = setTimeout(step, 70 + Math.random() * 90);
+    };
+    step();
+    return () => clearTimeout(t);
+  }, [talking]);
+
+  // Hentikan suara bila tutup / komponen dibuang.
+  useEffect(() => { if (!open && canSpeak()) { window.speechSynthesis.cancel(); setSpeaking(false); } }, [open]);
+  useEffect(() => () => { if (canSpeak()) window.speechSynthesis.cancel(); }, []);
+  useEffect(() => {
+    if (!canSpeak()) return;
+    const ss = window.speechSynthesis;
+    const load = () => ss.getVoices();
+    load();
+    ss.addEventListener?.('voiceschanged', load);
+    return () => ss.removeEventListener?.('voiceschanged', load);
+  }, []);
+
+  /** Mesti dipanggil terus daripada klik/ketik (syarat pelayar untuk audio). */
+  const speak = useCallback((text: string) => {
+    if (!canSpeak()) return;
+    const ss = window.speechSynthesis;
+    ss.cancel();
+    const u = new SpeechSynthesisUtterance(forSpeech(text));
+    const v = pickVoice(lang);
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang === 'en' ? 'en-GB' : 'ms-MY';
+    u.rate = 1;
+    u.pitch = 1.05;
+    u.onstart = () => setSpeaking(true);
+    u.onend = () => setSpeaking(false);
+    u.onerror = () => setSpeaking(false);
+    ss.speak(u);
+  }, [lang]);
+  const toggleVoice = () => {
+    const next = !voiceOn;
+    setVoiceOn(next);
+    try { localStorage.setItem(VOICE, next ? '1' : '0'); } catch {}
+    setAuto(false);
+    if (next) speak(msg);
+    else if (canSpeak()) { window.speechSynthesis.cancel(); setSpeaking(false); }
+  };
 
   // Escape untuk tutup.
   useEffect(() => {
@@ -177,8 +279,20 @@ export function SalikinHelper() {
     return () => { window.removeEventListener('pointermove', onMove); cancelAnimationFrame(raf); };
   }, [ready, min, hidden]);
 
-  const toggle = useCallback(() => { setAuto(false); setHint(false); setOpen((v) => !v); }, []);
+  const toggle = () => {
+    setAuto(false);
+    setHint(false);
+    if (!open && voiceOn) speak(msgFor(tipIdx));
+    setOpen(!open);
+  };
+  const nextTip = () => {
+    setAuto(false);
+    const n = tipIdx + 1;
+    setTipIdx(n);
+    if (voiceOn) speak(msgFor(n));
+  };
   const hide = () => {
+    if (canSpeak()) window.speechSynthesis.cancel();
     setOpen(false);
     setMin(true);
     try { localStorage.setItem(KEY, 'min'); } catch {}
@@ -220,11 +334,18 @@ export function SalikinHelper() {
         >
           <div className="relative rounded-3xl border border-line bg-[rgb(var(--surface))] p-4 shadow-lift">
             <div className="flex items-start gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/salikin-kepala.webp" alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-full bg-amber-100 ring-2 ring-amber-400" />
+              <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-amber-100 ring-2 ring-amber-400">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/images/salikin-kepala.webp" alt="" width={44} height={44} className="h-11 w-11" />
+                <Mouth frame={mouth} kind="kepala" />
+              </span>
               <div className="flex-1">
                 <p id="salikin-nama" className="font-extrabold leading-tight">Salikin</p>
-                <p className="text-xs text-muted">{L('Pembantu Flooreka', 'Flooreka helper')}</p>
+                <p className="flex items-center gap-1 text-xs text-muted">
+                  {speaking ? (
+                    <><Volume2 className="h-3.5 w-3.5 animate-pulse text-brand-700 dark:text-brand-300" aria-hidden /> {L('Sedang bercakap…', 'Speaking…')}</>
+                  ) : L('Pembantu Flooreka', 'Flooreka helper')}
+                </p>
               </div>
               <button type="button" onClick={() => { setOpen(false); figRef.current?.focus(); }} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl hover:bg-brand-50 dark:hover:bg-brand-950" aria-label={L('Tutup', 'Close')}>
                 <X className="h-5 w-5" aria-hidden />
@@ -234,11 +355,19 @@ export function SalikinHelper() {
               <span aria-hidden>{typed}{talking && <span className="salikin-caret">▍</span>}</span>
               <span className="sr-only">{msg}</span>
             </p>
-            {tips.length > 1 && (
-              <button type="button" onClick={() => setTipIdx((i) => i + 1)} className="mt-1 inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-950">
-                <RefreshCw className="h-4 w-4" aria-hidden /> {L('Tip lain', 'Another tip')}
-              </button>
-            )}
+            <div className="mt-1 flex flex-wrap items-center gap-1">
+              {voiceOk && (
+                <button type="button" onClick={toggleVoice} aria-pressed={voiceOn} className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 text-sm font-semibold ${voiceOn ? 'bg-brand-600 text-white hover:bg-brand-700' : 'text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-950'}`}>
+                  {voiceOn ? <VolumeX className="h-4 w-4" aria-hidden /> : <Volume2 className="h-4 w-4" aria-hidden />}
+                  {voiceOn ? L('Senyapkan', 'Mute') : L('Dengar suara', 'Listen')}
+                </button>
+              )}
+              {tips.length > 1 && (
+                <button type="button" onClick={nextTip} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-950">
+                  <RefreshCw className="h-4 w-4" aria-hidden /> {L('Tip lain', 'Another tip')}
+                </button>
+              )}
+            </div>
             <nav aria-label={L('Pautan pantas', 'Quick links')} className="mt-2 grid grid-cols-2 gap-2">
               {links.map((l) => (
                 <Link
@@ -277,15 +406,18 @@ export function SalikinHelper() {
                   aria-label={open ? L('Tutup pembantu Salikin', 'Close Salikin the helper') : L('Buka pembantu Salikin – tip dan pautan pantas', 'Open Salikin the helper – tips and quick links')}
                   className="block rounded-2xl focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/images/salikin.webp"
-                    alt=""
-                    width={281}
-                    height={720}
-                    draggable={false}
-                    className="pointer-events-none h-[112px] w-auto select-none drop-shadow-[0_6px_10px_rgba(0,0,0,.18)] sm:h-[150px] lg:h-[176px]"
-                  />
+                  <span className="relative block drop-shadow-[0_6px_10px_rgba(0,0,0,.18)]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/images/salikin.webp"
+                      alt=""
+                      width={281}
+                      height={720}
+                      draggable={false}
+                      className="pointer-events-none block h-[112px] w-auto select-none sm:h-[150px] lg:h-[176px]"
+                    />
+                    <Mouth frame={mouth} kind="figura" />
+                  </span>
                 </button>
               </div>
             </div>
