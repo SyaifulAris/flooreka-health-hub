@@ -89,3 +89,17 @@
 @keyframes confetti { 0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; } 100% { transform: translateY(110vh) rotate(720deg); opacity: .9; } }
 @keyframes dice-shake { 0%,100% { transform: rotate(0) } 25% { transform: rotate(-14deg) scale(1.05) } 75% { transform: rotate(14deg) scale(1.05) } }
 .dice-rolling { animation: dice-shake .18s linear infinite; }
+
+/* ---------------- Salikin – pembantu animasi ---------------- */
+@keyframes salikin-enter { 0% { transform: translateY(130%); } 60% { transform: translateY(-7%); } 80% { transform: translateY(3%); } 100% { transform: translateY(0); } }
+@keyframes salikin-idle { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-2px) rotate(-1.4deg); } 50% { transform: translateY(-4px) rotate(0); } 75% { transform: translateY(-2px) rotate(1.4deg); } }
+@keyframes salikin-hop { 0%, 84%, 100% { transform: translateY(0) scale(1, 1); } 87% { transform: translateY(0) scale(1.05, .93); } 91% { transform: translateY(-16px) scale(.97, 1.04); } 95% { transform: translateY(0) scale(1.04, .95); } 98% { transform: translateY(-3px) scale(1, 1); } }
+@keyframes salikin-talk { 0%, 100% { transform: scale(1, 1); } 50% { transform: translateY(1px) scale(1.02, .975); } }
+@keyframes salikin-pop { 0% { opacity: 0; transform: translateY(10px) scale(.92); } 100% { opacity: 1; transform: none; } }
+@keyframes salikin-blink { 50% { opacity: 0; } }
+.salikin-enter { animation: salikin-enter .95s cubic-bezier(.2, .8, .2, 1) both; }
+.salikin-idle { animation: salikin-idle 3.6s ease-in-out infinite; transform-origin: 50% 100%; }
+.salikin-hop { animation: salikin-hop 8s ease-in-out 2s infinite; transform-origin: 50% 100%; }
+.salikin-talk { animation: salikin-talk .24s ease-in-out infinite; transform-origin: 50% 100%; }
+.salikin-pop { animation: salikin-pop .35s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 12% 100%; }
+.salikin-caret { animation: salikin-blink .8s steps(1) infinite; color: #0f766e; }

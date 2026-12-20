@@ -1,0 +1,303 @@
+'use client';
+/**
+ * SALIKIN – pembantu animasi Flooreka.
+ * - Muncul di penjuru kiri bawah (butang WhatsApp di kanan), bergerak perlahan (bernafas/melompat kecil),
+ *   condong ke arah kursor (desktop) dan "bercakap" semasa teks menaip.
+ * - Tip ikut halaman + pautan pantas. Boleh disembunyikan (diingat dalam pelayar ini).
+ * - Menghormati "Kurangkan animasi" (tetapan laman) dan prefers-reduced-motion.
+ * - Tiada data dihantar ke pelayan selain kiraan klik navigasi agregat.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { BookOpen, Calculator, Download, EyeOff, Gamepad2, MapPin, RefreshCw, Siren, Tag, X } from 'lucide-react';
+import { useLang } from '@/lib/i18n';
+import { track } from '@/lib/analytics';
+
+type Tips = { ms: string[]; en: string[] };
+const TIPS: { prefix: string; tips: Tips }[] = [
+  { prefix: '/info-kesihatan', tips: {
+    ms: ['Taip simptom atau nama penyakit dalam kotak carian – contohnya “demam” atau “darah tinggi”.', 'Maklumat di sini untuk pendidikan kesihatan. Jika anda risau tentang simptom, jumpa doktor ya.'],
+    en: ['Type a symptom or condition in the search box – for example “fever” or “high blood pressure”.', 'This information is for health education. If you are worried about a symptom, please see a doctor.'] } },
+  { prefix: '/kalkulator/klinikal', tips: {
+    ms: ['Kalkulator ini untuk doktor dan anggota kesihatan. Masukkan umur dan berat badan kanak-kanak dahulu.', 'Amaran merah bermaksud ubat itu tidak sesuai untuk umur tersebut. Sentiasa semak dengan rujukan rasmi.'],
+    en: ['These calculators are for doctors and health staff. Enter the child’s age and weight first.', 'A red warning means the medicine is not suitable for that age. Always check official references.'] } },
+  { prefix: '/kalkulator', tips: {
+    ms: ['Pilih kalkulator di atas. Semua pengiraan dibuat dalam peranti anda dan tidak disimpan.', 'Untuk dos ubat anak, masukkan umur DAN berat badan. Ikut label ubat atau nasihat doktor.'],
+    en: ['Choose a calculator above. All calculations stay on your device and are not saved.', 'For children’s medicine doses, enter both age AND weight. Follow the medicine label or your doctor’s advice.'] } },
+  { prefix: '/promosi', tips: {
+    ms: ['Tekan mana-mana promosi untuk butiran, kemudian tanya terus melalui WhatsApp.'],
+    en: ['Tap any promotion for details, then ask us directly on WhatsApp.'] } },
+  { prefix: '/perkhidmatan', tips: {
+    ms: ['Ini perkhidmatan klinik kami. Ada soalan? Tekan butang WhatsApp hijau di kanan bawah.'],
+    en: ['These are our clinic services. Questions? Tap the green WhatsApp button at the bottom right.'] } },
+  { prefix: '/permainan', tips: {
+    ms: ['Jom main sambil belajar! Sesuai untuk adik-adik semasa menunggu giliran. 🎮'],
+    en: ['Let’s play and learn! Great for kids while waiting for their turn. 🎮'] } },
+  { prefix: '/kuiz', tips: {
+    ms: ['Uji pengetahuan kesihatan anda – cuba cabaran harian juga! 🧠'],
+    en: ['Test your health knowledge – try the daily challenge too! 🧠'] } },
+  { prefix: '/hebahan', tips: {
+    ms: ['Hebahan dan nasihat kesihatan terkini berdasarkan sumber rasmi ada di sini.'],
+    en: ['Latest health advisories based on official sources are here.'] } },
+  { prefix: '/tip-harian', tips: {
+    ms: ['Satu tip kesihatan setiap hari – kongsikan dengan keluarga anda!'],
+    en: ['One health tip every day – share it with your family!'] } },
+  { prefix: '/hubungi', tips: {
+    ms: ['Tekan “Arah” untuk navigasi ke klinik. Kecemasan? Terus hubungi 999.'],
+    en: ['Tap “Directions” to navigate to the clinic. Emergency? Call 999 immediately.'] } },
+  { prefix: '/pasang-aplikasi', tips: {
+    ms: ['Ikut langkah untuk telefon anda – nanti saya ada terus di skrin utama anda! 📲'],
+    en: ['Follow the steps for your phone – then I’ll be right on your home screen! 📲'] } },
+  { prefix: '/soalan-lazim', tips: {
+    ms: ['Jawapan kepada soalan lazim pesakit ada di sini. Tak jumpa? Tanya kami di WhatsApp.'],
+    en: ['Answers to common patient questions are here. Can’t find yours? Ask us on WhatsApp.'] } },
+];
+const HOME: Tips = {
+  ms: ['Saya Salikin 👋 Selamat datang ke Flooreka Health Hub! Nak cari info kesihatan, semak promosi atau hubungi klinik? Pilih di bawah.', 'Pasang laman ini sebagai aplikasi supaya senang buka lain kali – tekan “Pasang Aplikasi”.'],
+  en: ['I’m Salikin 👋 Welcome to Flooreka Health Hub! Looking for health info, promotions or our contact? Pick one below.', 'Install this site as an app for quick access next time – tap “Install App”.'],
+};
+const OTHER: Tips = { ms: ['Perlukan bantuan? Pilih destinasi di bawah.'], en: ['Need help? Pick a destination below.'] };
+
+const LINKS = [
+  { href: '/info-kesihatan', ms: 'Info Kesihatan', en: 'Health Info', icon: BookOpen },
+  { href: '/promosi', ms: 'Promosi', en: 'Promotions', icon: Tag },
+  { href: '/kalkulator', ms: 'Kalkulator', en: 'Calculators', icon: Calculator },
+  { href: '/permainan', ms: 'Main & Belajar', en: 'Play & Learn', icon: Gamepad2 },
+  { href: '/hubungi', ms: 'Lokasi & Hubungi', en: 'Location & Contact', icon: MapPin },
+  { href: '/pasang-aplikasi', ms: 'Pasang Aplikasi', en: 'Install App', icon: Download },
+];
+
+const KEY = 'fhh-salikin';
+const GREETED = 'fhh-salikin-sapa';
+const reduceMotion = () =>
+  typeof window !== 'undefined' &&
+  (document.documentElement.classList.contains('reduce-motion') || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+function greeting(lang: 'ms' | 'en') {
+  const h = new Date().getHours();
+  if (lang === 'en') return h < 12 ? 'Good morning!' : h < 19 ? 'Good afternoon!' : 'Good evening!';
+  return h < 12 ? 'Selamat pagi!' : h < 14 ? 'Selamat tengah hari!' : h < 19 ? 'Selamat petang!' : 'Selamat malam!';
+}
+
+export function SalikinHelper() {
+  const path = usePathname() || '/';
+  const { lang } = useLang();
+  const [ready, setReady] = useState(false);
+  const [min, setMin] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [auto, setAuto] = useState(false);
+  const [tipIdx, setTipIdx] = useState(0);
+  const [typed, setTyped] = useState('');
+  const [talking, setTalking] = useState(false);
+  const [lean, setLean] = useState(0);
+  const [hint, setHint] = useState(false);
+  const figRef = useRef<HTMLButtonElement>(null);
+  const firstPath = useRef(true);
+  const hidden = path.startsWith('/admin') || path.startsWith('/ruang-menunggu/paparan');
+
+  const tips = useMemo(() => {
+    const set = path === '/' ? HOME : TIPS.find((t) => path.startsWith(t.prefix))?.tips ?? OTHER;
+    return set[lang];
+  }, [path, lang]);
+  const msg = (tipIdx === 0 && path === '/' ? `${greeting(lang)} ` : '') + tips[tipIdx % tips.length];
+  const links = LINKS.filter((l) => !path.startsWith(l.href)).slice(0, 4);
+
+  // Muncul selepas halaman siap dimuatkan; sapa sekali setiap sesi.
+  useEffect(() => {
+    let isMin = false;
+    try { isMin = localStorage.getItem(KEY) === 'min'; } catch {}
+    setMin(isMin);
+    const t = setTimeout(() => {
+      setReady(true);
+      try {
+        if (!isMin && !sessionStorage.getItem(GREETED)) {
+          sessionStorage.setItem(GREETED, '1');
+          setOpen(true);
+          setAuto(true);
+        }
+      } catch {}
+    }, 1400);
+    return () => clearTimeout(t);
+  }, []);
+
+  // Tukar halaman: tip baharu, tunjuk tanda "!" (tidak buka sendiri).
+  useEffect(() => {
+    setTipIdx(0);
+    if (firstPath.current) { firstPath.current = false; return; }
+    setOpen(false);
+    setHint(true);
+  }, [path]);
+
+  // Sapaan automatik ditutup sendiri selepas 15 saat jika tidak disentuh.
+  useEffect(() => {
+    if (!open || !auto) return;
+    const t = setTimeout(() => setOpen(false), 15000);
+    return () => clearTimeout(t);
+  }, [open, auto]);
+
+  // Kesan menaip + "bercakap".
+  useEffect(() => {
+    if (!open) { setTyped(''); setTalking(false); return; }
+    if (reduceMotion()) { setTyped(msg); return; }
+    let i = 0;
+    setTyped('');
+    setTalking(true);
+    const id = setInterval(() => {
+      i += 2;
+      setTyped(msg.slice(0, i));
+      if (i >= msg.length) { clearInterval(id); setTalking(false); }
+    }, 30);
+    return () => { clearInterval(id); setTalking(false); };
+  }, [open, msg]);
+
+  // Escape untuk tutup.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); figRef.current?.focus(); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  // Condong ke arah kursor (tetikus sahaja).
+  useEffect(() => {
+    if (!ready || min || hidden) return;
+    if (!window.matchMedia('(pointer: fine)').matches || reduceMotion()) return;
+    let raf = 0;
+    const onMove = (e: PointerEvent) => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const r = figRef.current?.getBoundingClientRect();
+        if (!r) return;
+        const dx = e.clientX - (r.left + r.width / 2);
+        setLean(Math.max(-6, Math.min(6, (dx / (window.innerWidth / 2)) * 6)));
+      });
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => { window.removeEventListener('pointermove', onMove); cancelAnimationFrame(raf); };
+  }, [ready, min, hidden]);
+
+  const toggle = useCallback(() => { setAuto(false); setHint(false); setOpen((v) => !v); }, []);
+  const hide = () => {
+    setOpen(false);
+    setMin(true);
+    try { localStorage.setItem(KEY, 'min'); } catch {}
+  };
+  const show = () => {
+    setMin(false);
+    setAuto(false);
+    setOpen(true);
+    try { localStorage.removeItem(KEY); } catch {}
+  };
+
+  if (hidden || !ready) return null;
+  const L = (ms: string, en: string) => (lang === 'en' ? en : ms);
+
+  if (min) {
+    return (
+      <button
+        type="button"
+        onClick={show}
+        className="no-print fixed bottom-24 left-0 z-40 flex items-center gap-1.5 rounded-r-full bg-brand-700 py-1 pl-1 pr-3 text-white shadow-lift transition hover:pl-2"
+        aria-label={L('Tunjukkan pembantu Salikin', 'Show Salikin the helper')}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/images/salikin-kepala.webp" alt="" width={40} height={40} className="h-10 w-10 rounded-full bg-brand-50" />
+        <span className="text-xs font-bold">Salikin</span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="no-print fixed bottom-2 left-2 z-40 sm:bottom-3 sm:left-5">
+      {open && (
+        <div
+          role="dialog"
+          aria-labelledby="salikin-nama"
+          className="salikin-pop absolute bottom-[calc(100%+6px)] left-0 w-[min(86vw,340px)]"
+          onPointerEnter={() => setAuto(false)}
+          onFocusCapture={() => setAuto(false)}
+        >
+          <div className="relative rounded-3xl border border-line bg-[rgb(var(--surface))] p-4 shadow-lift">
+            <div className="flex items-start gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/salikin-kepala.webp" alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-full bg-amber-100 ring-2 ring-amber-400" />
+              <div className="flex-1">
+                <p id="salikin-nama" className="font-extrabold leading-tight">Salikin</p>
+                <p className="text-xs text-muted">{L('Pembantu Flooreka', 'Flooreka helper')}</p>
+              </div>
+              <button type="button" onClick={() => { setOpen(false); figRef.current?.focus(); }} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl hover:bg-brand-50 dark:hover:bg-brand-950" aria-label={L('Tutup', 'Close')}>
+                <X className="h-5 w-5" aria-hidden />
+              </button>
+            </div>
+            <p className="mt-3 min-h-[4.5rem] text-[0.95rem] leading-relaxed">
+              <span aria-hidden>{typed}{talking && <span className="salikin-caret">▍</span>}</span>
+              <span className="sr-only">{msg}</span>
+            </p>
+            {tips.length > 1 && (
+              <button type="button" onClick={() => setTipIdx((i) => i + 1)} className="mt-1 inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-950">
+                <RefreshCw className="h-4 w-4" aria-hidden /> {L('Tip lain', 'Another tip')}
+              </button>
+            )}
+            <nav aria-label={L('Pautan pantas', 'Quick links')} className="mt-2 grid grid-cols-2 gap-2">
+              {links.map((l) => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  onClick={() => track('navigation_click', `salikin-${l.href.slice(1)}`)}
+                  className="flex min-h-[44px] items-center gap-2 rounded-xl bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-800 transition hover:bg-brand-100 dark:bg-brand-950 dark:text-brand-100 dark:hover:bg-brand-900"
+                >
+                  <l.icon className="h-4 w-4 shrink-0" aria-hidden /> {lang === 'en' ? l.en : l.ms}
+                </Link>
+              ))}
+            </nav>
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2">
+              <a href="tel:999" className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-bold text-rose-700 dark:text-rose-300">
+                <Siren className="h-4 w-4" aria-hidden /> {L('Kecemasan? Hubungi 999', 'Emergency? Call 999')}
+              </a>
+              <button type="button" onClick={hide} className="inline-flex min-h-[36px] items-center gap-1 text-xs font-semibold text-muted hover:underline">
+                <EyeOff className="h-3.5 w-3.5" aria-hidden /> {L('Sembunyikan', 'Hide')}
+              </button>
+            </div>
+            <span aria-hidden className="absolute -bottom-2 left-7 h-4 w-4 rotate-45 border-b border-r border-line bg-[rgb(var(--surface))]" />
+          </div>
+        </div>
+      )}
+
+      <div className="salikin-enter relative">
+        <div style={{ transform: `rotate(${lean}deg)`, transformOrigin: '50% 100%', transition: 'transform .6s cubic-bezier(.2,.8,.2,1)' }}>
+          <div className="salikin-hop">
+            <div className="salikin-idle">
+              <div className={talking ? 'salikin-talk' : undefined}>
+                <button
+                  ref={figRef}
+                  type="button"
+                  onClick={toggle}
+                  aria-expanded={open}
+                  aria-label={open ? L('Tutup pembantu Salikin', 'Close Salikin the helper') : L('Buka pembantu Salikin – tip dan pautan pantas', 'Open Salikin the helper – tips and quick links')}
+                  className="block rounded-2xl focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/images/salikin.webp"
+                    alt=""
+                    width={281}
+                    height={720}
+                    draggable={false}
+                    className="pointer-events-none h-[112px] w-auto select-none drop-shadow-[0_6px_10px_rgba(0,0,0,.18)] sm:h-[150px] lg:h-[176px]"
+                  />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        {hint && !open && (
+          <span aria-hidden className="pointer-events-none absolute -right-2 top-0 grid h-6 w-6 place-items-center rounded-full bg-amber-400 text-sm font-extrabold text-amber-950 shadow-soft">
+            <span className="absolute inset-0 animate-ping rounded-full bg-amber-400 opacity-60" />
+            <span className="relative">!</span>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}

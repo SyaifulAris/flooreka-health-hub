@@ -7,6 +7,7 @@ import { Providers } from '@/components/layout/Providers';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { FloatingWhatsApp } from '@/components/layout/FloatingWhatsApp';
+import { SalikinHelper } from '@/components/layout/SalikinHelper';
 import { PREFS_SCRIPT } from '@/components/layout/Prefs';
 import { getServerClinicSettings } from '@/lib/server-data';
 import { DAY_NAMES_EN } from '@/lib/clinic';
@@ -139,6 +140,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </main>
           <Footer />
           <FloatingWhatsApp />
+          <SalikinHelper />
         </Providers>
       </body>
     </html>
