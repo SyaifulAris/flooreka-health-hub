@@ -4,6 +4,8 @@
  * - Muncul di penjuru kiri bawah (butang WhatsApp di kanan), bergerak perlahan (bernafas/melompat kecil),
  *   condong ke arah kursor (desktop) dan "bercakap" semasa teks menaip.
  * - Tip ikut halaman + pautan pantas. Boleh disembunyikan (diingat dalam pelayar ini).
+ * - "Dengar suara": rakaman suara lelaki (ElevenLabs "Chris", /audio/salikin/*.mp3) dengan mulut ikut
+ *   kuat-perlahan rakaman; ayat tanpa rakaman guna suara peranti. Lihat docs/MAINTENANCE.md.
  * - Menghormati "Kurangkan animasi" (tetapan laman) dan prefers-reduced-motion.
  * - Tiada data dihantar ke pelayan selain kiraan klik navigasi agregat.
  */
@@ -13,51 +15,8 @@ import { usePathname } from 'next/navigation';
 import { BookOpen, Calculator, Download, EyeOff, Gamepad2, MapPin, RefreshCw, Siren, Tag, Volume2, VolumeX, X } from 'lucide-react';
 import { useLang } from '@/lib/i18n';
 import { track } from '@/lib/analytics';
-
-type Tips = { ms: string[]; en: string[] };
-const TIPS: { prefix: string; tips: Tips }[] = [
-  { prefix: '/info-kesihatan', tips: {
-    ms: ['Taip simptom atau nama penyakit dalam kotak carian – contohnya “demam” atau “darah tinggi”.', 'Maklumat di sini untuk pendidikan kesihatan. Jika anda risau tentang simptom, jumpa doktor ya.'],
-    en: ['Type a symptom or condition in the search box – for example “fever” or “high blood pressure”.', 'This information is for health education. If you are worried about a symptom, please see a doctor.'] } },
-  { prefix: '/kalkulator/klinikal', tips: {
-    ms: ['Kalkulator ini untuk doktor dan anggota kesihatan. Masukkan umur dan berat badan kanak-kanak dahulu.', 'Amaran merah bermaksud ubat itu tidak sesuai untuk umur tersebut. Sentiasa semak dengan rujukan rasmi.'],
-    en: ['These calculators are for doctors and health staff. Enter the child’s age and weight first.', 'A red warning means the medicine is not suitable for that age. Always check official references.'] } },
-  { prefix: '/kalkulator', tips: {
-    ms: ['Pilih kalkulator di atas. Semua pengiraan dibuat dalam peranti anda dan tidak disimpan.', 'Untuk dos ubat anak, masukkan umur DAN berat badan. Ikut label ubat atau nasihat doktor.'],
-    en: ['Choose a calculator above. All calculations stay on your device and are not saved.', 'For children’s medicine doses, enter both age AND weight. Follow the medicine label or your doctor’s advice.'] } },
-  { prefix: '/promosi', tips: {
-    ms: ['Tekan mana-mana promosi untuk butiran, kemudian tanya terus melalui WhatsApp.'],
-    en: ['Tap any promotion for details, then ask us directly on WhatsApp.'] } },
-  { prefix: '/perkhidmatan', tips: {
-    ms: ['Ini perkhidmatan klinik kami. Ada soalan? Tekan butang WhatsApp hijau di kanan bawah.'],
-    en: ['These are our clinic services. Questions? Tap the green WhatsApp button at the bottom right.'] } },
-  { prefix: '/permainan', tips: {
-    ms: ['Jom main sambil belajar! Sesuai untuk adik-adik semasa menunggu giliran. 🎮'],
-    en: ['Let’s play and learn! Great for kids while waiting for their turn. 🎮'] } },
-  { prefix: '/kuiz', tips: {
-    ms: ['Uji pengetahuan kesihatan anda – cuba cabaran harian juga! 🧠'],
-    en: ['Test your health knowledge – try the daily challenge too! 🧠'] } },
-  { prefix: '/hebahan', tips: {
-    ms: ['Hebahan dan nasihat kesihatan terkini berdasarkan sumber rasmi ada di sini.'],
-    en: ['Latest health advisories based on official sources are here.'] } },
-  { prefix: '/tip-harian', tips: {
-    ms: ['Satu tip kesihatan setiap hari – kongsikan dengan keluarga anda!'],
-    en: ['One health tip every day – share it with your family!'] } },
-  { prefix: '/hubungi', tips: {
-    ms: ['Tekan “Arah” untuk navigasi ke klinik. Kecemasan? Terus hubungi 999.'],
-    en: ['Tap “Directions” to navigate to the clinic. Emergency? Call 999 immediately.'] } },
-  { prefix: '/pasang-aplikasi', tips: {
-    ms: ['Ikut langkah untuk telefon anda – nanti saya ada terus di skrin utama anda! 📲'],
-    en: ['Follow the steps for your phone – then I’ll be right on your home screen! 📲'] } },
-  { prefix: '/soalan-lazim', tips: {
-    ms: ['Jawapan kepada soalan lazim pesakit ada di sini. Tak jumpa? Tanya kami di WhatsApp.'],
-    en: ['Answers to common patient questions are here. Can’t find yours? Ask us on WhatsApp.'] } },
-];
-const HOME: Tips = {
-  ms: ['Saya Salikin 👋 Selamat datang ke Flooreka Health Hub! Nak cari info kesihatan, semak promosi atau hubungi klinik? Pilih di bawah.', 'Pasang laman ini sebagai aplikasi supaya senang buka lain kali – tekan “Pasang Aplikasi”.'],
-  en: ['I’m Salikin 👋 Welcome to Flooreka Health Hub! Looking for health info, promotions or our contact? Pick one below.', 'Install this site as an app for quick access next time – tap “Install App”.'],
-};
-const OTHER: Tips = { ms: ['Perlukan bantuan? Pilih destinasi di bawah.'], en: ['Need help? Pick a destination below.'] };
+import { segmentsFor, speechText, textKey, tipsFor } from './salikin-tips';
+import { SALIKIN_AUDIO } from './salikin-audio';
 
 const LINKS = [
   { href: '/info-kesihatan', ms: 'Info Kesihatan', en: 'Health Info', icon: BookOpen },
@@ -75,11 +34,6 @@ const reduceMotion = () =>
   typeof window !== 'undefined' &&
   (document.documentElement.classList.contains('reduce-motion') || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-function greeting(lang: 'ms' | 'en') {
-  const h = new Date().getHours();
-  if (lang === 'en') return h < 12 ? 'Good morning!' : h < 19 ? 'Good afternoon!' : 'Good evening!';
-  return h < 12 ? 'Selamat pagi!' : h < 14 ? 'Selamat tengah hari!' : h < 19 ? 'Selamat petang!' : 'Selamat malam!';
-}
 
 /* ---------- Mulut bercakap: tampalan kecil di atas lukisan asal (buka → separuh → tutup) ---------- */
 type MouthFrame = 'buka' | 'separuh' | 'tutup';
@@ -129,9 +83,7 @@ function pickVoice(lang: 'ms' | 'en'): SpeechSynthesisVoice | null {
     id.find((v) => !FEMALE.test(v.name)) ?? id[0] ?? null
   );
 }
-const forSpeech = (t: string) =>
-  t.replace(/\s*[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/gu, ', ').replace(/999/g, '9 9 9').replace(/[“”"]/g, '').replace(/\s[–-]\s/g, ', ')
-    .replace(/([.!?])\s*,/g, '$1').replace(/,\s*$/, '').replace(/\s+/g, ' ').trim();
+const HAS_CLIPS = Object.keys(SALIKIN_AUDIO).length > 0;
 
 export function SalikinHelper() {
   const path = usePathname() || '/';
@@ -147,18 +99,19 @@ export function SalikinHelper() {
   const [voiceOn, setVoiceOn] = useState(false);
   const [voiceOk, setVoiceOk] = useState(false);
   const [mouth, setMouth] = useState<MouthFrame>('buka');
+  const [envMode, setEnvMode] = useState(false); // mulut dikawal oleh kuat-perlahan rakaman
   const talking = typing || speaking;
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const rafRef = useRef(0);
+  const genRef = useRef(0);
   const [lean, setLean] = useState(0);
   const [hint, setHint] = useState(false);
   const figRef = useRef<HTMLButtonElement>(null);
   const firstPath = useRef(true);
   const hidden = path.startsWith('/admin') || path.startsWith('/ruang-menunggu/paparan');
 
-  const tips = useMemo(() => {
-    const set = path === '/' ? HOME : TIPS.find((t) => path.startsWith(t.prefix))?.tips ?? OTHER;
-    return set[lang];
-  }, [path, lang]);
-  const msgFor = useCallback((i: number) => (i === 0 && path === '/' ? `${greeting(lang)} ` : '') + tips[i % tips.length], [path, lang, tips]);
+  const tips = useMemo(() => tipsFor(path, lang), [path, lang]);
+  const msgFor = useCallback((i: number) => segmentsFor(path, lang, i).join(' '), [path, lang]);
   const msg = msgFor(tipIdx);
   const links = LINKS.filter((l) => !path.startsWith(l.href)).slice(0, 4);
 
@@ -184,7 +137,7 @@ export function SalikinHelper() {
   useEffect(() => {
     setTipIdx(0);
     if (firstPath.current) { firstPath.current = false; return; }
-    if (canSpeak()) window.speechSynthesis.cancel();
+    stopVoice();
     setOpen(false);
     setHint(true);
   }, [path]);
@@ -213,6 +166,7 @@ export function SalikinHelper() {
 
   // Mulut bergerak semasa bercakap (bingkai rawak supaya nampak semula jadi).
   useEffect(() => {
+    if (envMode) return;
     if (!talking || reduceMotion()) { setMouth('buka'); return; }
     let t: ReturnType<typeof setTimeout>;
     let last: MouthFrame = 'buka';
@@ -224,13 +178,14 @@ export function SalikinHelper() {
     };
     step();
     return () => clearTimeout(t);
-  }, [talking]);
+  }, [talking, envMode]);
 
   // Hentikan suara bila tutup / komponen dibuang.
-  useEffect(() => { if (!open && canSpeak()) { window.speechSynthesis.cancel(); setSpeaking(false); } }, [open]);
-  useEffect(() => () => { if (canSpeak()) window.speechSynthesis.cancel(); }, []);
+  useEffect(() => { if (!open) stopVoice(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => stopVoice(), []); // eslint-disable-line react-hooks/exhaustive-deps
   // Tunjuk butang suara hanya jika peranti ada suara yang sesuai (BM: Melayu, atau Indonesia sebagai ganti).
   useEffect(() => {
+    if (HAS_CLIPS) { setVoiceOk(true); return; }
     if (!canSpeak()) { setVoiceOk(false); return; }
     const ss = window.speechSynthesis;
     const check = () => setVoiceOk(!!pickVoice(lang));
@@ -240,28 +195,74 @@ export function SalikinHelper() {
     return () => { ss.removeEventListener?.('voiceschanged', check); clearTimeout(t); };
   }, [lang]);
 
-  /** Mesti dipanggil terus daripada klik/ketik (syarat pelayar untuk audio). */
-  const speak = useCallback((text: string) => {
+  /** Hentikan rakaman / suara peranti. */
+  function stopVoice() {
+    genRef.current += 1;
+    if (canSpeak()) window.speechSynthesis.cancel();
+    const a = audioRef.current;
+    if (a) { a.onended = null; a.onerror = null; a.pause(); }
+    cancelAnimationFrame(rafRef.current);
+    setEnvMode(false);
+    setSpeaking(false);
+  }
+  /** Suara peranti (ganti jika tiada rakaman). */
+  const speakTTS = useCallback((text: string) => {
     if (!canSpeak()) return;
     const ss = window.speechSynthesis;
     ss.cancel();
-    const u = new SpeechSynthesisUtterance(forSpeech(text));
+    const u = new SpeechSynthesisUtterance(speechText(text, lang));
     const v = pickVoice(lang);
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang === 'en' ? 'en-GB' : 'ms-MY';
     u.rate = 1;
-    u.pitch = 1.05;
+    u.pitch = 1;
     u.onstart = () => setSpeaking(true);
     u.onend = () => setSpeaking(false);
     u.onerror = () => setSpeaking(false);
     ss.speak(u);
   }, [lang]);
+  /** Main rakaman satu demi satu; mulut ikut sampul kuat-perlahan (20 bingkai/saat). */
+  const playClips = (clips: { key: string; m: string }[], i: number, gen = genRef.current) => {
+    if (gen !== genRef.current) return; // sudah dihentikan / diganti
+    const a = audioRef.current ?? (audioRef.current = new Audio());
+    const done = () => { if (gen !== genRef.current) return; cancelAnimationFrame(rafRef.current); setEnvMode(false); setSpeaking(false); };
+    if (i >= clips.length) { done(); return; }
+    const env = clips[i].m;
+    a.preload = 'auto';
+    a.onended = () => playClips(clips, i + 1, gen);
+    a.onerror = done;
+    a.src = `/audio/salikin/${clips[i].key}.mp3`;
+    const tick = () => {
+      if (gen !== genRef.current) return;
+      const c = env[Math.floor(a.currentTime * 20)] ?? '0';
+      setMouth(c === '2' ? 'buka' : c === '1' ? 'separuh' : 'tutup');
+      if (!a.paused && !a.ended) rafRef.current = requestAnimationFrame(tick);
+    };
+    a.onplay = () => {
+      if (gen !== genRef.current) return;
+      cancelAnimationFrame(rafRef.current);
+      if (!reduceMotion()) { setEnvMode(true); rafRef.current = requestAnimationFrame(tick); }
+    };
+    setSpeaking(true);
+    a.play().catch(done);
+    // muat awal klip seterusnya supaya tiada jeda panjang antara sapaan dan tip
+    const next = clips[i + 1];
+    if (next) { const p = new Audio(); p.preload = 'auto'; p.src = `/audio/salikin/${next.key}.mp3`; }
+  };
+  /** Mesti dipanggil terus daripada klik/ketik (syarat pelayar untuk audio). */
+  const speak = (i: number) => {
+    stopVoice();
+    const segs = segmentsFor(path, lang, i);
+    const clips = segs.map((t) => ({ key: textKey(t), m: SALIKIN_AUDIO[textKey(t)]?.m }));
+    if (clips.every((c) => c.m)) playClips(clips as { key: string; m: string }[], 0);
+    else speakTTS(segs.join(' '));
+  };
   const toggleVoice = () => {
     const next = !voiceOn;
     setVoiceOn(next);
     try { localStorage.setItem(VOICE, next ? '1' : '0'); } catch {}
     setAuto(false);
-    if (next) speak(msg);
-    else if (canSpeak()) { window.speechSynthesis.cancel(); setSpeaking(false); }
+    if (next) speak(tipIdx);
+    else stopVoice();
   };
 
   // Escape untuk tutup.
@@ -293,17 +294,17 @@ export function SalikinHelper() {
   const toggle = () => {
     setAuto(false);
     setHint(false);
-    if (!open && voiceOn) speak(msgFor(tipIdx));
+    if (!open && voiceOn) speak(tipIdx);
     setOpen(!open);
   };
   const nextTip = () => {
     setAuto(false);
     const n = tipIdx + 1;
     setTipIdx(n);
-    if (voiceOn) speak(msgFor(n));
+    if (voiceOn) speak(n);
   };
   const hide = () => {
-    if (canSpeak()) window.speechSynthesis.cancel();
+    stopVoice();
     setOpen(false);
     setMin(true);
     try { localStorage.setItem(KEY, 'min'); } catch {}

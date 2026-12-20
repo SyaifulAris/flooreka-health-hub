@@ -138,3 +138,14 @@ Data dos ada dalam `src/lib/clinical-calc.ts` (`PAEDS_DRUGS`, `AGE_WARNINGS`, fu
   - MHRA: domperidone, aspirin dan salisilat.
   - Label produk: loperamide dan miconazole.
 - Apabila edisi protokol baharu keluar, kemas kini nilai di atas, kemudian jalankan ujian dan deploy.
+
+## Suara Salikin (rakaman)
+
+Butang **Dengar suara** memainkan rakaman suara lelaki "Chris" (ElevenLabs, model `eleven_multilingual_v2`), dalam BM dan BI. Rakaman ini dijana sekali sahaja (≈ USD 0.24 untuk 43 ayat) dan disimpan sebagai fail statik, jadi tiada kos berjalan dan tiada data pengguna dihantar ke mana-mana.
+
+- Ayat: `src/components/layout/salikin-tips.ts`. Rakaman: `public/audio/salikin/<kunci>.mp3`. Senarai kunci + gerakan mulut: `src/components/layout/salikin-audio.ts` (dijana, jangan sunting).
+- Kunci ialah cap jari teks yang dipaparkan. Jika ayat diubah atau ditambah, ayat itu dibaca dengan suara peranti sehingga rakaman baharu dibuat.
+- Untuk buat rakaman baharu:
+  1. `npx tsx scripts/salikin-voice-list.ts > senarai.json`. Medan `speech` ialah teks untuk dibaca (999 sudah dieja).
+  2. Jana setiap ayat dengan ElevenLabs, voice_id `iP95p4xoKVk53GoZ742B` ("Chris"), stability 0.55, similarity 0.75. Simpan sebagai `<kunci>.mp3` dalam satu folder.
+  3. `python3 scripts/salikin-voice-build.py <folder>`. Skrip ini memangkas senyap, menyeragamkan kekuatan bunyi, mengekod ke 64 kbps dan menulis semula `salikin-audio.ts`.
