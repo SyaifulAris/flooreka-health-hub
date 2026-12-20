@@ -116,3 +116,25 @@ Untuk menjana semula data awal pangkalan data: `npx tsx scripts/gen-seed.ts` →
 - Bilangan klik dilihat di Admin → Statistik ("Klik Ulasan Google"). Hanya kiraan agregat direkodkan.
 - Jemput **semua** pesakit secara neutral. Jangan beri ganjaran, diskaun atau hadiah untuk ulasan, jangan minta bintang tertentu, dan jangan tulis ulasan bagi pihak pesakit. Ini melanggar dasar Google dan boleh menyebabkan ulasan dipadam.
 - Jika profil Google berubah, tetapkan `NEXT_PUBLIC_GOOGLE_PLACE_ID` (dan `NEXT_PUBLIC_GOOGLE_CID`) di Vercel, kemudian deploy semula.
+
+## Kalkulator dos pediatrik – sumber & cara kemas kini
+
+Data dos ada dalam `src/lib/clinical-calc.ts` (`PAEDS_DRUGS`, `AGE_WARNINGS`, fungsi `nebMix`). Ujian: `npx tsx scripts/test-clinical.ts`.
+
+- **Asma, nebuliser, prednisolone:** Paediatric Protocols for Malaysian Hospitals 5th Ed (MPAeds 2026), Bab Asma.
+  - Salbutamol neb: ≤ 5 thn 2.5 mg, > 5 thn 5 mg.
+  - Ipratropium: < 6 thn 125–250 mcg, ≥ 6 thn 250–500 mcg.
+  - MDI + spacer: ≤ 6 thn 4–6 puff, > 6 thn 8–10 puff.
+  - Prednisolone: 1–2 mg/kg/hari. Had maksimum ikut umur: < 2 thn 10 mg, 2–5 thn 20 mg, 6–11 thn 30–40 mg, ≥ 12 thn 40–50 mg.
+- **Antihistamin & ibuprofen:** label produk (SmPC / sisipan Malaysia).
+  - Loratadine dan cetirizine: tidak disyorkan bawah 2 tahun.
+  - Chlorphenamine: tidak disyorkan bawah 1 tahun; umur 1–2 tahun 1 mg BD.
+  - Ibuprofen: tiada bawah 3 bulan atau bawah 5 kg; elak jika disyaki denggi.
+- **Senarai "Ubat Dielak Ikut Umur":**
+  - PBKD 2009: ubat batuk & selsema, bawah 2 tahun.
+  - NPRA 2017: mukolitik, bawah 2 tahun.
+  - FDA: promethazine dan benzocaine, bawah 2 tahun.
+  - EMA: metoclopramide bawah 1 tahun; codeine bawah 12 tahun.
+  - MHRA: domperidone, aspirin dan salisilat.
+  - Label produk: loperamide dan miconazole.
+- Apabila edisi protokol baharu keluar, kemas kini nilai di atas, kemudian jalankan ujian dan deploy.

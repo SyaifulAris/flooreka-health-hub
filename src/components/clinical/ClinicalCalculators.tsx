@@ -6,9 +6,9 @@
  * tiada input pesakit dihantar atau disimpan. Sahkan semua dos secara klinikal.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Activity, AlertTriangle, Baby, Droplet, FlaskConical, HeartPulse, Pill, Siren, Stethoscope, Syringe, Thermometer } from 'lucide-react';
+import { Activity, AlertTriangle, Baby, Ban, Droplet, FlaskConical, HeartPulse, Pill, ShieldAlert, Siren, Stethoscope, Syringe, Thermometer, Wind } from 'lucide-react';
 import { Check, Choice, Field, Limits, Result, ScoreBar, num } from '../tools/calc-ui';
-import { egfrCkdEpi2021, ckdStage, fib4, framingham2008, hollidaySegarHour, hollidaySegarDay, devineIbw, estWeightApls, estWeightOldApls, paedsDose, PAEDS_DRUGS, PAEDS_GROUPS, type PaedsGroup } from '@/lib/clinical-calc';
+import { egfrCkdEpi2021, ckdStage, fib4, framingham2008, hollidaySegarHour, hollidaySegarDay, devineIbw, estWeightApls, estWeightOldApls, paedsDose, alertsFor, PAEDS_DRUGS, PAEDS_GROUPS, type PaedsGroup, type AgeAlert, SALB_STOCKS, IPRA_STOCKS, nebSalbutamolMg, nebIpraOptions, nebIpraDefault, nebMix, AGE_WARNINGS } from '@/lib/clinical-calc';
 
 const r1 = (n: number) => (Math.round(n * 10) / 10).toString();
 const r0 = (n: number) => Math.round(n).toString();
@@ -48,6 +48,16 @@ function ChildPanel({ child, setChild }: { child: Child; setChild: (c: Child) =>
 }
 
 /* ----------------------------------- Dos pediatrik ----------------------------------- */
+function AlertLine({ a }: { a: AgeAlert }) {
+  const stop = a.level === 'stop';
+  return (
+    <p className={`flex gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold ${stop ? 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200' : 'bg-amber-50 text-amber-900 dark:bg-amber-950/60 dark:text-amber-100'}`}>
+      {stop ? <Ban className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}
+      <span><span className="sr-only">{stop ? 'Jangan: ' : 'Berhati-hati: '}</span>{a.text}</span>
+    </p>
+  );
+}
+
 function PaedsDoses({ child }: { child: Child }) {
   const [group, setGroup] = useState<PaedsGroup | 'semua'>('semua');
   const w = num(child.weight);
@@ -64,33 +74,166 @@ function PaedsDoses({ child }: { child: Child }) {
         ))}
       </div>
       {!valid && <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">Masukkan berat badan (atau guna anggaran) untuk mengira dos.</p>}
+      {!hasAge && <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">Masukkan <strong>umur</strong> juga – sesetengah ubat ada had umur (contoh: tidak boleh bawah 2 tahun) dan dos tetap ikut umur.</p>}
       <ul className="space-y-3">
         {list.map((d) => {
           const out = valid ? paedsDose(d, w, hasAge ? ageM : null) : null;
+          const alerts = alertsFor(d, hasAge ? ageM : null, valid ? w : null);
+          const blocked = !!out?.warn || alerts.some((a) => a.level === 'stop');
+          const ageLimits = !hasAge ? (d.alerts || []).filter((a) => a.level === 'stop' && a.toM !== undefined && a.fromM === undefined) : [];
           return (
-            <li key={d.id} className="rounded-2xl border border-line p-4">
+            <li key={d.id} className={`rounded-2xl border p-4 ${blocked ? 'border-rose-300 dark:border-rose-800' : 'border-line'}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="font-bold">{d.name} <span className="font-normal text-muted">· {d.indication}</span></p>
                 <span className="text-xs text-muted">{d.rule}</span>
               </div>
               {out ? (
-                <div className="mt-2 space-y-1">
-                  <p className="text-lg font-extrabold text-brand-800 dark:text-brand-200">{out.dose}{out.capped && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-bold text-amber-900">dos maksimum</span>}</p>
-                  {out.volumes.length > 0 && <p className="text-sm">{out.volumes.join(' · ')}</p>}
-                  <p className="text-sm text-muted">{out.freq}</p>
-                  {out.warn && <p className="flex gap-1.5 text-sm font-semibold text-rose-700 dark:text-rose-300"><AlertTriangle className="h-4 w-4 shrink-0" aria-hidden /> {out.warn}</p>}
+                <div className="mt-2 space-y-1.5">
+                  {out.warn ? (
+                    <AlertLine a={{ level: 'stop', text: out.warn }} />
+                  ) : (
+                    <>
+                      <p className={`text-lg font-extrabold ${blocked ? 'text-ink-500 line-through decoration-rose-500 dark:text-ink-400' : 'text-brand-800 dark:text-brand-200'}`}>
+                        {out.dose}{out.capped && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-bold text-amber-900 no-underline">dos maksimum</span>}
+                      </p>
+                      {out.volumes.length > 0 && <p className="text-sm">{out.volumes.join(' · ')}</p>}
+                      {out.freq && <p className="text-sm text-muted">{out.freq}</p>}
+                    </>
+                  )}
+                  {alerts.map((a, i) => <AlertLine key={i} a={a} />)}
                 </div>
               ) : null}
+              {ageLimits.length > 0 && <p className="mt-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300">Had umur: {ageLimits.map((a) => a.text).join(' ')}</p>}
               {d.note && <p className="mt-1 text-xs text-muted">{d.note}</p>}
+              {d.src && <p className="mt-0.5 text-xs text-muted">Sumber: {d.src}</p>}
             </li>
           );
         })}
       </ul>
       <Limits>
         <ul className="list-disc space-y-1 pl-5">
-          <li>Dos mengikut kalkulator Paediatric Dosing KK Buloh Kasap (MPP 5th Ed / APLS). Semak indikasi, kontraindikasi, alahan, fungsi ginjal/hati dan sisipan produk sebelum preskripsi.</li>
-          <li>Isipadu dibundarkan kepada 0.1 ml. Pastikan kekuatan sirap sepadan dengan stok klinik.</li>
-          <li>Ubat batuk dan selesema: semak had umur minimum produk sebelum memberi kepada kanak-kanak kecil.</li>
+          <li>Dos asas mengikut kalkulator Paediatric Dosing KK Buloh Kasap (MPP / APLS). Asma, nebuliser dan prednisolone dikemas kini mengikut <em>Paediatric Protocols for Malaysian Hospitals</em> 5th Ed (MPAeds 2026). Antihistamin dan ibuprofen mengikut label produk (SmPC).</li>
+          <li>Semak indikasi, kontraindikasi, alahan, fungsi ginjal/hati dan sisipan produk yang digunakan sebelum preskripsi. Isipadu dibundarkan kepada 0.1 ml – pastikan kekuatan sirap sepadan dengan stok klinik.</li>
+          <li>Amaran umur dipaparkan apabila umur dimasukkan. Lihat juga tab “Ubat Dielak Ikut Umur”.</li>
+        </ul>
+      </Limits>
+    </div>
+  );
+}
+
+/* ----------------------------------- Campuran nebuliser ----------------------------------- */
+function NebMix({ child }: { child: Child }) {
+  const hasAge = child.years !== '' || child.months !== '';
+  const ageM = (num(child.years) || 0) * 12 + (num(child.months) || 0);
+  const [salbStock, setSalbStock] = useState<string>('resp');
+  const [ipraStock, setIpraStock] = useState<string>('sol');
+  const [salbMg, setSalbMg] = useState<number | null>(null);
+  const [ipraMcg, setIpraMcg] = useState<number | null>(null);
+  const [total, setTotal] = useState<number>(4);
+  const sMg = salbMg ?? (hasAge ? nebSalbutamolMg(ageM) : 0);
+  const iMcg = ipraMcg ?? (hasAge ? nebIpraDefault(ageM) : 0);
+  const ss = SALB_STOCKS.find((x) => x.id === salbStock)!;
+  const is = IPRA_STOCKS.find((x) => x.id === ipraStock)!;
+  const mix = nebMix({ salbMg: sMg, salbMgPerMl: ss.mgPerMl, ipraMcg: iMcg, ipraMcgPerMl: is.mcgPerMl, totalMl: total });
+  const ipraOpts = hasAge ? nebIpraOptions(ageM) : [125, 250, 500];
+  const sDefault = hasAge ? nebSalbutamolMg(ageM) : null;
+  return (
+    <div className="space-y-4">
+      {!hasAge && <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">Masukkan umur kanak-kanak – dos nebuliser ditentukan ikut umur (MPP 5th Ed).</p>}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Choice name="neb-salb" legend="Salbutamol" hint={sDefault ? `Dos MPP untuk umur ini: ${sDefault} mg (≤ 5 thn 2.5 mg; > 5 thn 5 mg)` : '≤ 5 tahun 2.5 mg; > 5 tahun 5 mg'}
+          options={[{ value: 2.5, label: '2.5 mg' }, { value: 5, label: '5 mg' }]} value={sMg || null} onChange={(v) => setSalbMg(v)} />
+        <Choice name="neb-ipra" legend="Ipratropium bromide" hint={hasAge ? (ageM < 72 ? '< 6 tahun: 125–250 mcg' : '≥ 6 tahun: 250–500 mcg') : '< 6 thn 125–250 mcg; ≥ 6 thn 250–500 mcg'}
+          options={[{ value: 0, label: 'Tiada' }, ...ipraOpts.map((m) => ({ value: m, label: `${m} mcg` }))]} value={iMcg} onChange={(v) => setIpraMcg(v)} cols={3} />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="block text-sm font-semibold">Stok salbutamol
+          <select className="input mt-1" value={salbStock} onChange={(e) => setSalbStock(e.target.value)}>{SALB_STOCKS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+        </label>
+        <label className="block text-sm font-semibold">Stok ipratropium
+          <select className="input mt-1" value={ipraStock} onChange={(e) => setIpraStock(e.target.value)}>{IPRA_STOCKS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+        </label>
+        <label className="block text-sm font-semibold">Isipadu akhir dalam bekas
+          <select className="input mt-1" value={total} onChange={(e) => setTotal(Number(e.target.value))}>
+            {[2.5, 3, 4].map((v) => <option key={v} value={v}>{v} ml</option>)}
+          </select>
+        </label>
+      </div>
+      {sMg > 0 && (
+        <Result tone="info" title={<>Campuran: <span className="whitespace-nowrap">{mix.total} ml</span></>}>
+          <ul className="mt-1 space-y-0.5 text-base">
+            <li><strong>Salbutamol {sMg} mg</strong> = {mix.salbMl} ml ({ss.label})</li>
+            {iMcg > 0 && <li><strong>Ipratropium {iMcg} mcg</strong> = {mix.ipraMl} ml ({is.label})</li>}
+            <li><strong>Normal saline 0.9%</strong> = {mix.nsMl} ml{mix.nsMl === 0 ? ' (tidak perlu cairan tambahan)' : ''}</li>
+          </ul>
+          <p className="mt-2 text-sm">Nisbah {iMcg > 0 ? 'salbutamol : ipratropium : NS' : 'salbutamol : NS'} (ml) = <strong>{mix.ratio}</strong></p>
+          <p className="mt-1 text-sm">Eksaserbasi: setiap 20 minit × 3 dalam jam pertama (ipratropium maks 3 dos dalam jam pertama), kemudian ikut respons – salbutamol 1–4 jam, ipratropium setiap 6 jam.</p>
+        </Result>
+      )}
+      {hasAge && ageM < 24 && <AlertLine a={{ level: 'caution', text: 'Bronkiolitis (bawah 2 tahun): salbutamol dan bronkodilator lain tidak disyorkan (AAP 2014). Pastikan diagnosis ialah wheeze/asma, bukan bronkiolitis.' }} />}
+      {hasAge && ageM < 18 && <AlertLine a={{ level: 'caution', text: 'Bawah 18 bulan: keberkesanan nebuliser salbutamol tidak pasti dan hipoksemia sementara boleh berlaku – pertimbangkan oksigen (label Ventolin).' }} />}
+      <Limits>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Dos: <em>Paediatric Protocols for Malaysian Hospitals</em> 5th Ed (MPAeds 2026), Bab Asma. MDI + spacer lebih efisien untuk eksaserbasi ringan–sederhana.</li>
+          <li>Isipadu akhir: label Ventolin mencairkan dos 2.5 mg kepada 2–2.5 ml; banyak nebuliser jet memerlukan 3–4 ml. Ikut isipadu minimum nebuliser klinik anda. Larutan respirator 5 mg/ml mesti dicairkan.</li>
+          <li>Jalankan nebuliser dengan oksigen 6–8 L/min jika SpO₂ &lt; 94% atau eksaserbasi teruk. Rujuk segera jika tiada respons selepas 3 dos.</li>
+        </ul>
+      </Limits>
+    </div>
+  );
+}
+
+/* --------------------------- Rujukan ubat yang perlu dielak ikut umur --------------------------- */
+function AgeWarningsRef({ child }: { child: Child }) {
+  const hasAge = child.years !== '' || child.months !== '';
+  const ageM = (num(child.years) || 0) * 12 + (num(child.months) || 0);
+  const groups = [
+    { title: 'Bawah 2 tahun', test: (m: number) => m === 24 },
+    { title: 'Bawah 1 tahun', test: (m: number) => m === 12 },
+    { title: 'Bawah 6 bulan', test: (m: number) => m < 12 },
+    { title: 'Had umur lain (12–16 tahun)', test: (m: number) => m > 24 },
+  ];
+  const relevant = hasAge ? AGE_WARNINGS.filter((w) => ageM < w.belowM) : [];
+  return (
+    <div className="space-y-5">
+      {hasAge && (
+        <div className={`rounded-2xl p-4 ${relevant.length ? 'bg-rose-50 text-rose-900 dark:bg-rose-950/60 dark:text-rose-100' : 'bg-emerald-50 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-100'}`} role="status">
+          <p className="flex items-center gap-2 font-bold"><ShieldAlert className="h-5 w-5" aria-hidden /> Untuk umur ini: {relevant.length} ubat/produk perlu dielak atau berhati-hati</p>
+          {relevant.length > 0 && <p className="mt-1 text-sm">{relevant.map((w) => w.name).join(' · ')}</p>}
+        </div>
+      )}
+      {groups.map((g) => {
+        const items = AGE_WARNINGS.filter((w) => g.test(w.belowM));
+        if (!items.length) return null;
+        return (
+          <section key={g.title} aria-label={g.title}>
+            <h3 className="mb-2 text-lg font-extrabold">{g.title}</h3>
+            <ul className="space-y-2">
+              {items.map((w) => {
+                const hit = hasAge && ageM < w.belowM;
+                const stop = w.level === 'stop';
+                return (
+                  <li key={w.id} className={`rounded-2xl border p-3 ${hit ? (stop ? 'border-rose-300 bg-rose-50/60 dark:border-rose-800 dark:bg-rose-950/40' : 'border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/40') : 'border-line'}`}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${stop ? 'bg-rose-600 text-white' : 'bg-amber-400 text-amber-950'}`}>{stop ? 'JANGAN' : 'BERHATI-HATI'}</span>
+                      <p className="font-bold">{w.name}</p>
+                      {hit && <span className="rounded-full bg-ink-900 px-2 py-0.5 text-xs font-bold text-white dark:bg-white dark:text-ink-900">Berkaitan umur ini</span>}
+                    </div>
+                    <p className="mt-1 text-sm font-semibold">{w.rule}</p>
+                    {w.examples && <p className="text-sm text-muted">Contoh: {w.examples}</p>}
+                    <p className="text-sm">{w.why}</p>
+                    <p className="mt-0.5 text-xs text-muted">Sumber: {w.src}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+      <Limits>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Senarai ringkas untuk klinik primer, bukan senarai lengkap. Sentiasa baca sisipan produk – had umur boleh berbeza antara jenama.</li>
+          <li>Untuk batuk/selsema kanak-kanak kecil: cecair yang cukup, titis hidung saline dan paracetamol untuk demam. Madu hanya untuk umur 1 tahun ke atas.</li>
         </ul>
       </Limits>
     </div>
@@ -445,6 +588,8 @@ function Dengue() {
 /* ------------------------------------- Bekas ------------------------------------- */
 const TABS: { id: string; name: string; icon: typeof Pill; group: string; paeds?: boolean }[] = [
   { id: 'dos-pediatrik', name: 'Dos Ubat Pediatrik', icon: Pill, group: 'Pediatrik', paeds: true },
+  { id: 'nebuliser', name: 'Campuran Nebuliser', icon: Wind, group: 'Pediatrik', paeds: true },
+  { id: 'amaran-umur', name: 'Ubat Dielak Ikut Umur', icon: Ban, group: 'Pediatrik', paeds: true },
   { id: 'resusitasi', name: 'Resusitasi & Saluran Udara', icon: Siren, group: 'Pediatrik', paeds: true },
   { id: 'cecair', name: 'Cecair Penyelenggaraan', icon: Droplet, group: 'Pediatrik', paeds: true },
   { id: 'denggi', name: 'Denggi', icon: Thermometer, group: 'Penyakit' },
@@ -462,6 +607,14 @@ export function PaedsDoseCalculator() {
     <div className="space-y-5">
       <ChildPanel child={child} setChild={setChild} />
       <PaedsDoses child={child} />
+      <section className="space-y-4 border-t border-line pt-6" aria-labelledby="neb-title">
+        <h3 id="neb-title" className="flex items-center gap-2 text-xl font-extrabold"><Wind className="h-6 w-6 text-brand-600" aria-hidden /> Campuran nebuliser (salbutamol + ipratropium + NS)</h3>
+        <NebMix child={child} />
+      </section>
+      <section className="space-y-4 border-t border-line pt-6" aria-labelledby="amaran-title">
+        <h3 id="amaran-title" className="flex items-center gap-2 text-xl font-extrabold"><Ban className="h-6 w-6 text-rose-600" aria-hidden /> Ubat yang perlu dielak ikut umur</h3>
+        <AgeWarningsRef child={child} />
+      </section>
     </div>
   );
 }
@@ -496,6 +649,8 @@ export default function ClinicalCalculators() {
   const cur = TABS.find((t) => t.id === tab)!;
   const body: Record<string, ReactNode> = useMemo(() => ({
     'dos-pediatrik': <PaedsDoses child={child} />,
+    nebuliser: <NebMix child={child} />,
+    'amaran-umur': <AgeWarningsRef child={child} />,
     resusitasi: <Resus child={child} />,
     cecair: <Fluids child={child} />,
     denggi: <Dengue />,

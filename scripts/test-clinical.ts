@@ -1,6 +1,6 @@
 /** Ujian formula klinikal: npx tsx scripts/test-clinical.ts */
 import assert from 'node:assert/strict';
-import { egfrCkdEpi2021, fib4, framingham2008, hollidaySegarHour, hollidaySegarDay, estWeightApls, estWeightOldApls, devineIbw, paedsDose, PAEDS_DRUGS } from '../src/lib/clinical-calc';
+import { egfrCkdEpi2021, fib4, framingham2008, hollidaySegarHour, hollidaySegarDay, estWeightApls, estWeightOldApls, devineIbw, paedsDose, alertsFor, PAEDS_DRUGS, nebMix, simpleRatio, nebSalbutamolMg, nebIpraDefault, nebIpraOptions, AGE_WARNINGS } from '../src/lib/clinical-calc';
 
 const near = (a: number, b: number, tol: number, msg: string) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} ≠ ${b} ±${tol}`);
 
@@ -35,4 +35,48 @@ assert.equal(paedsDose(osel, 18, 48).dose, '45 mg setiap dos');
 assert.equal(paedsDose(osel, 8, 10).dose, '28 mg setiap dos');
 assert.equal(paedsDose(PAEDS_DRUGS.find((d) => d.id === 'deslor')!, 12, 30).dose, '1.25 mg (2.5 ml) OD');
 assert.equal(paedsDose(PAEDS_DRUGS.find((d) => d.id === 'lact')!, 40, 120).dose, '15 ml setiap dos');
+
+const D = (id: string) => PAEDS_DRUGS.find((d) => d.id === id)!;
+// Prednisolone – MPP 5th Ed: 1–2 mg/kg/hari, maks ikut umur
+assert.equal(paedsDose(D('pred'), 14, 36).dose, '14–20 mg setiap dos'); assert.equal(paedsDose(D('pred'), 14, 36).capped, true);
+assert.equal(paedsDose(D('pred'), 8, 12).dose, '8–10 mg setiap dos');
+assert.equal(paedsDose(D('pred'), 40, 160).dose, '40–50 mg setiap dos');
+assert.equal(paedsDose(D('pred'), 5, 18).dose, '5–10 mg setiap dos');
+// Chlorphenamine – had umur label
+const cpm18 = paedsDose(D('cpm'), 12, 18); assert.equal(cpm18.dose, '1 mg setiap dos'); assert.ok(cpm18.freq.startsWith('BD'));
+assert.equal(alertsFor(D('cpm'), 8, 8)[0].level, 'stop');
+assert.equal(paedsDose(D('cpm'), 20, 60).dose, '2 mg setiap dos');
+assert.equal(paedsDose(D('cpm'), 30, 108).dose, '3 mg setiap dos');
+// Ibuprofen 20–30 mg/kg/hari TDS
+const ibu = paedsDose(D('ibu'), 10, 24);
+assert.equal(ibu.dose, '200–300 mg/hari → TDS: 67–100 mg/dos'); assert.deepEqual(ibu.volumes, ['100 mg/5 ml TDS: 3.3–5 ml']);
+assert.deepEqual(alertsFor(D('ibu'), 2, 4).map((a) => a.level), ['stop', 'stop']);
+assert.equal(alertsFor(D('ibu'), 24, 12).length, 0);
+assert.equal(paedsDose(D('ibu'), 60, 170).dose, '1200 mg/hari → TDS: 400 mg/dos');
+// Loratadine / cetirizine
+assert.equal(paedsDose(D('lorat'), 15, 48).dose, '5 mg (5 ml) OD');
+assert.equal(paedsDose(D('lorat'), 30, 120).dose, '5 mg (5 ml) OD');
+assert.equal(paedsDose(D('lorat'), 35, 120).dose, '10 mg (10 ml) OD');
+assert.ok(paedsDose(D('lorat'), 12, 18).warn);
+assert.equal(paedsDose(D('cetir'), 20, 60).dose, '2.5 mg (2.5 ml) BD');
+assert.equal(paedsDose(D('cetir'), 25, 96).dose, '5 mg (5 ml) BD');
+assert.ok(paedsDose(D('cetir'), 10, 20).warn);
+// Paracetamol < 3 bulan → amaran
+assert.equal(alertsFor(D('pcm'), 2, 5).length, 1); assert.equal(alertsFor(D('pcm'), 6, 7).length, 0);
+// Nebuliser
+assert.equal(nebSalbutamolMg(60), 2.5); assert.equal(nebSalbutamolMg(71), 2.5); assert.equal(nebSalbutamolMg(72), 5);
+assert.deepEqual(nebIpraOptions(40), [125, 250]); assert.deepEqual(nebIpraOptions(80), [250, 500]);
+assert.equal(nebIpraDefault(6), 125); assert.equal(nebIpraDefault(30), 250); assert.equal(nebIpraDefault(150), 500);
+const m1 = nebMix({ salbMg: 2.5, salbMgPerMl: 5, ipraMcg: 250, ipraMcgPerMl: 250, totalMl: 4 });
+assert.deepEqual([m1.salbMl, m1.ipraMl, m1.nsMl, m1.total, m1.ratio], [0.5, 1, 2.5, 4, '1 : 2 : 5']);
+const m2 = nebMix({ salbMg: 5, salbMgPerMl: 2, ipraMcg: 500, ipraMcgPerMl: 250, totalMl: 4 });
+assert.deepEqual([m2.salbMl, m2.ipraMl, m2.nsMl, m2.total, m2.ratio], [2.5, 2, 0, 4.5, '5 : 4 : 0']);
+const m3 = nebMix({ salbMg: 2.5, salbMgPerMl: 5, ipraMcg: 0, ipraMcgPerMl: 250, totalMl: 3 });
+assert.deepEqual([m3.salbMl, m3.nsMl, m3.ratio], [0.5, 2.5, '1 : 5']);
+const m4 = nebMix({ salbMg: 5, salbMgPerMl: 5, ipraMcg: 250, ipraMcgPerMl: 250, totalMl: 4 });
+assert.equal(m4.ratio, '1 : 1 : 2');
+assert.equal(simpleRatio([0.5, 0.5, 3]), '1 : 1 : 6');
+// Senarai amaran: semua ada sumber; 7 item bawah 2 tahun (24 bulan)
+assert.ok(AGE_WARNINGS.every((w) => w.src && w.rule && w.belowM > 0));
+console.log('Amaran < 24 bulan:', AGE_WARNINGS.filter((w) => 18 < w.belowM).length, 'item untuk kanak-kanak 18 bulan');
 console.log('Semua ujian formula klinikal LULUS');
