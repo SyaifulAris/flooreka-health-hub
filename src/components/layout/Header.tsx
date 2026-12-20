@@ -122,9 +122,12 @@ export function Header() {
       >
         <div className="container-x flex h-[72px] items-center justify-between gap-3">
           <Link href="/" className="flex shrink-0 items-center gap-3 rounded-2xl" aria-label={`${CLINIC.name} – laman utama`}>
-            <span className="rounded-xl bg-white px-1.5 py-1 ring-1 ring-black/5">
+            <span className="flex items-center gap-1.5 rounded-xl bg-white px-1.5 py-1 ring-1 ring-black/5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/logo/flooreka-teras-jernang.png" alt={`Logo ${CLINIC.name}`} width={102} height={50} className="h-[46px] w-auto" />
+              <span className="h-9 w-px bg-black/10" aria-hidden />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo/poliklinik-flooreka-header.webp" alt="Logo Poliklinik Flooreka" width={164} height={150} className="h-[46px] w-auto" />
             </span>
             <span className="hidden flex-col leading-tight 2xl:flex">
               <span className="text-[0.95rem] font-extrabold text-ink-800 dark:text-white">{CLINIC.platform}</span>
@@ -132,7 +135,7 @@ export function Header() {
             </span>
           </Link>
 
-          <nav aria-label="Navigasi utama" className="hidden lg:block">
+          <nav aria-label="Navigasi utama" className="hidden xl:block">
             <ul className="flex items-center gap-0.5">
               {PRIMARY.map((n) => (
                 <li key={n.href}>
@@ -193,7 +196,7 @@ export function Header() {
             </a>
             <button
               type="button"
-              className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-600 text-white lg:hidden"
+              className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-600 text-white xl:hidden"
               onClick={() => setOpen(true)}
               aria-label="Buka menu"
               aria-expanded={open}
@@ -206,7 +209,7 @@ export function Header() {
       </header>
 
       {open && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu" id="mobile-menu">
+        <div className="fixed inset-0 z-50 xl:hidden" role="dialog" aria-modal="true" aria-label="Menu" id="mobile-menu">
           <button className="absolute inset-0 bg-ink-950/50 backdrop-blur-sm" aria-label="Tutup menu" onClick={() => setOpen(false)} />
           <div className="absolute right-0 top-0 flex h-full w-[min(88vw,380px)] animate-fadeup flex-col overflow-y-auto bg-[rgb(var(--surface))] p-5 shadow-lift">
             <div className="mb-4 flex items-center justify-between">

@@ -58,17 +58,6 @@ export default async function HomePage() {
         <div className="pointer-events-none absolute -right-24 bottom-0 h-96 w-96 rounded-full bg-leaf-200/50 blur-3xl dark:bg-leaf-800/20" aria-hidden />
         <div className="container-x relative grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1.08fr_1fr] lg:py-20">
           <div className="animate-fadeup">
-            <span className="mb-6 flex w-fit rounded-3xl bg-white p-3 shadow-soft ring-1 ring-brand-100 dark:ring-brand-800">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/logo/poliklinik-flooreka-putih.webp"
-                alt="Logo Poliklinik Flooreka – Kesihatan Anda, Keutamaan Kami"
-                width={696}
-                height={637}
-                className="h-36 w-auto sm:h-44"
-                fetchPriority="high"
-              />
-            </span>
             <p className="chip mb-5 bg-white/80 text-brand-800 shadow-soft ring-1 ring-brand-100 backdrop-blur dark:bg-brand-900/60 dark:text-brand-100 dark:ring-brand-800">
               <span aria-hidden>👋</span> <GreetingText /> · <span className="font-medium">Selamat datang!</span>
             </p>
