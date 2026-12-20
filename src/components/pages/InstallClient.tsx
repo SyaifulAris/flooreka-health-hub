@@ -25,9 +25,24 @@ export function InstallClient() {
     setEvt(null);
   };
   const guides = [
-    { id: 'android', icon: Smartphone, title: 'Android (Chrome)', steps: [<>Buka laman ini dalam <strong>Chrome</strong>.</>, <>Tekan menu <MoreVertical className="inline h-4 w-4" aria-label="tiga titik" /> di penjuru kanan atas.</>, <>Pilih <strong>“Pasang aplikasi”</strong> atau <strong>“Tambah ke skrin utama”</strong>.</>, <>Tekan <strong>Pasang</strong>. Ikon Flooreka akan muncul di skrin utama.</>] },
-    { id: 'ios', icon: Apple, title: 'iPhone & iPad (Safari)', steps: [<>Buka laman ini dalam <strong>Safari</strong>.</>, <>Tekan butang <strong>Kongsi</strong> <Share className="inline h-4 w-4" aria-hidden /> di bahagian bawah (atau atas pada iPad).</>, <>Tatal ke bawah dan pilih <strong>“Tambah ke Skrin Utama”</strong> <PlusSquare className="inline h-4 w-4" aria-hidden />.</>, <>Tekan <strong>Tambah</strong>.</>] },
-    { id: 'desktop', icon: Monitor, title: 'Windows & Mac (Chrome / Edge)', steps: [<>Buka laman ini dalam <strong>Chrome</strong> atau <strong>Microsoft Edge</strong>.</>, <>Klik ikon <strong>Pasang</strong> <Download className="inline h-4 w-4" aria-hidden /> di bar alamat.</>, <>Klik <strong>Pasang</strong>. Aplikasi boleh dibuka dari menu Start atau Launchpad.</>, <>Di Mac dengan Safari 17+: menu <strong>Fail → Tambah ke Dock</strong>.</>] },
+    { id: 'android', icon: Smartphone, title: 'Android (Chrome)', steps: [
+      <>Buka <strong>flooreka-health-hub.vercel.app</strong> dalam <strong>Chrome</strong>.</>,
+      <>Tekan menu <MoreVertical className="inline h-4 w-4" aria-label="tiga titik" /> di penjuru kanan atas.</>,
+      <>Pilih <strong>“Tambah ke skrin utama”</strong> (Add to home screen), kemudian <strong>“Pasang”</strong> (Install). Jika muncul pilihan <strong>“Pasang aplikasi”</strong>, tekan itu terus.</>,
+      <>Ikon Flooreka akan muncul di skrin utama.</>,
+    ] },
+    { id: 'ios', icon: Apple, title: 'iPhone & iPad (Safari)', steps: [
+      <>Buka <strong>flooreka-health-hub.vercel.app</strong> dalam <strong>Safari</strong>.</>,
+      <>Tekan butang <strong>⋯</strong> (tiga titik) di sebelah bar alamat, kemudian <strong>“Kongsi”</strong> <Share className="inline h-4 w-4" aria-hidden />. Pada iOS lama, butang Kongsi ada terus di bahagian bawah skrin.</>,
+      <>Tatal ke bawah dan pilih <strong>“Tambah ke Skrin Utama”</strong> <PlusSquare className="inline h-4 w-4" aria-hidden /> (Add to Home Screen).</>,
+      <>Pastikan <strong>“Buka sebagai Apl Web”</strong> dihidupkan (jika ada), kemudian tekan <strong>Tambah</strong>.</>,
+    ] },
+    { id: 'desktop', icon: Monitor, title: 'Komputer Windows & Mac', steps: [
+      <>Buka <strong>flooreka-health-hub.vercel.app</strong> dalam <strong>Chrome</strong> atau <strong>Microsoft Edge</strong>.</>,
+      <>Klik ikon <strong>Pasang</strong> <Download className="inline h-4 w-4" aria-hidden /> di hujung kanan bar alamat. Jika tiada: menu <strong>⋮ → Hantar, simpan & kongsi → Pasang halaman sebagai apl</strong> (Chrome), atau <strong>⋯ → Apl → Pasang tapak ini sebagai apl</strong> (Edge).</>,
+      <>Klik <strong>Pasang</strong>. Aplikasi boleh dibuka dari menu Start (Windows) atau Launchpad/Dock (Mac).</>,
+      <>Mac dengan Safari: menu <strong>Fail → Tambah ke Dock</strong>.</>,
+    ] },
   ];
   return (
     <div className="space-y-8">
