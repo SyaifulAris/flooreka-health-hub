@@ -109,15 +109,25 @@ function Mouth({ frame, kind }: { frame: MouthFrame; kind: keyof typeof MOUTH_PO
 
 /* ---------- Suara (Web Speech API, dalam peranti – tiada data dihantar) ---------- */
 const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined';
+/** Nama suara lelaki/perempuan yang diketahui (Edge, Windows, Apple, Google). Suara lelaki diutamakan. */
+const MALE = /osman|rizwan|ardi|andika|\bmale\b|lelaki|daniel|george|ryan|guy|david|mark|thomas|arthur|oliver|aaron|fred|alex\b|christopher|eric|roger|brian/i;
+const FEMALE = /yasmin|amira|gadis|damayanti|female|perempuan|wanita|samantha|karen|moira|tessa|susan|hazel|zira|aria|jenny|libby|sonia|natasha/i;
 function pickVoice(lang: 'ms' | 'en'): SpeechSynthesisVoice | null {
   if (!canSpeak()) return null;
   const vs = window.speechSynthesis.getVoices();
-  const order = lang === 'en' ? ['en-gb', 'en-us', 'en'] : ['ms-my', 'ms', 'id-id', 'id'];
-  for (const code of order) {
-    const c = vs.filter((v) => v.lang.replace('_', '-').toLowerCase().startsWith(code));
-    if (c.length) return c.find((v) => /osman|rizwan|ardi|male|lelaki|daniel/i.test(v.name)) ?? c.find((v) => v.localService) ?? c[0];
+  const of = (p: string) => vs.filter((v) => v.lang.replace('_', '-').toLowerCase().startsWith(p));
+  if (lang === 'en') {
+    const c = [...of('en-gb'), ...of('en-us'), ...of('en-')];
+    return c.find((v) => MALE.test(v.name)) ?? c.find((v) => !FEMALE.test(v.name)) ?? c[0] ?? null;
   }
-  return null;
+  // BM: lelaki Melayu → lelaki Indonesia → Melayu lain → Indonesia lain
+  const ms = of('ms'), id = of('id');
+  return (
+    ms.find((v) => MALE.test(v.name)) ??
+    id.find((v) => MALE.test(v.name)) ??
+    ms.find((v) => !FEMALE.test(v.name)) ?? ms[0] ??
+    id.find((v) => !FEMALE.test(v.name)) ?? id[0] ?? null
+  );
 }
 const forSpeech = (t: string) =>
   t.replace(/\s*[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/gu, ', ').replace(/999/g, '9 9 9').replace(/[“”"]/g, '').replace(/\s[–-]\s/g, ', ')
