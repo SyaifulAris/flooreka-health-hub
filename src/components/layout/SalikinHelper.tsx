@@ -156,7 +156,6 @@ export function SalikinHelper() {
   useEffect(() => {
     let isMin = false;
     try { isMin = localStorage.getItem(KEY) === 'min'; setVoiceOn(localStorage.getItem(VOICE) === '1'); } catch {}
-    setVoiceOk(canSpeak());
     setMin(isMin);
     const t = setTimeout(() => {
       setReady(true);
@@ -220,14 +219,16 @@ export function SalikinHelper() {
   // Hentikan suara bila tutup / komponen dibuang.
   useEffect(() => { if (!open && canSpeak()) { window.speechSynthesis.cancel(); setSpeaking(false); } }, [open]);
   useEffect(() => () => { if (canSpeak()) window.speechSynthesis.cancel(); }, []);
+  // Tunjuk butang suara hanya jika peranti ada suara yang sesuai (BM: Melayu, atau Indonesia sebagai ganti).
   useEffect(() => {
-    if (!canSpeak()) return;
+    if (!canSpeak()) { setVoiceOk(false); return; }
     const ss = window.speechSynthesis;
-    const load = () => ss.getVoices();
-    load();
-    ss.addEventListener?.('voiceschanged', load);
-    return () => ss.removeEventListener?.('voiceschanged', load);
-  }, []);
+    const check = () => setVoiceOk(!!pickVoice(lang));
+    check();
+    ss.addEventListener?.('voiceschanged', check);
+    const t = setTimeout(check, 1500);
+    return () => { ss.removeEventListener?.('voiceschanged', check); clearTimeout(t); };
+  }, [lang]);
 
   /** Mesti dipanggil terus daripada klik/ketik (syarat pelayar untuk audio). */
   const speak = useCallback((text: string) => {
