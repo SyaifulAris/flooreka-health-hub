@@ -6,7 +6,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Eraser, PenLine } from 'lucide-react';
 
-const INK = '#12307a';
 
 /** Potong ruang kosong di sekeliling dakwat supaya tandatangan kemas dalam dokumen. */
 function cropped(canvas: HTMLCanvasElement): string | null {
@@ -36,7 +35,7 @@ function cropped(canvas: HTMLCanvasElement): string | null {
   return out.toDataURL('image/png');
 }
 
-export function SignaturePad({ value, onChange, label = 'Tandatangan doktor' }: { value: string | null; onChange: (v: string | null) => void; label?: string }) {
+export function SignaturePad({ value, onChange, label = 'Tandatangan doktor', ink = '#12307a' }: { value: string | null; onChange: (v: string | null) => void; label?: string; ink?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const last = useRef<{ x: number; y: number } | null>(null);
@@ -55,9 +54,9 @@ export function SignaturePad({ value, onChange, label = 'Tandatangan doktor' }: 
     ctx.scale(dpr, dpr);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = INK;
+    ctx.strokeStyle = ink;
     ctx.lineWidth = 2.4;
-  }, [open]);
+  }, [open, ink]);
 
   const pos = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -72,7 +71,7 @@ export function SignaturePad({ value, onChange, label = 'Tandatangan doktor' }: 
     if (ctx && last.current) {
       ctx.beginPath();
       ctx.arc(last.current.x, last.current.y, 1.1, 0, Math.PI * 2);
-      ctx.fillStyle = INK;
+      ctx.fillStyle = ink;
       ctx.fill();
     }
   };

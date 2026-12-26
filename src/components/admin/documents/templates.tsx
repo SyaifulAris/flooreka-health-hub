@@ -41,6 +41,8 @@ export type DocTemplate = {
   /** Medan masa yang diisi masa sekarang */
   now?: string[];
   defaults?: Values;
+  /** Warna dakwat tandatangan digital (lalai biru pen) */
+  ink?: string;
   /** Tandatangan digital tambahan (selain doktor), cth pesakit & saksi */
   signatures?: { key: string; label: string }[];
   /** Butang isi pantas (cth "Semua negatif") – hanya mengisi medan yang disenaraikan */
@@ -843,6 +845,7 @@ const AOR_TXT = {
 const AOR: DocTemplate = {
   id: 'aor', title: 'Akuan Discaj Atas Risiko Sendiri (AOR)', desc: 'Pesakit menolak rujukan / rawatan & keluar atas risiko sendiri – BM atau English, tandatangan pesakit, saksi & doktor', lang: 'ms', icon: FileWarning,
   fileStem: 'Akuan_Discaj_AOR', nameKey: 'name', today: ['date'], now: ['time'],
+  ink: '#111111',
   defaults: {
     formLang: 'ms',
     risks: 'Keadaan kesihatan bertambah teruk, komplikasi serius, kecacatan kekal atau kematian.',
@@ -911,7 +914,7 @@ const AOR: DocTemplate = {
     return (
       <Page c={c}>
         <div className="fd-ttl" style={{ marginBottom: '2.6mm' }}><span>{L.title}</span></div>
-        <div className="fd-sec" style={{ marginTop: 0 }}>{L.A}</div>
+        <div className="fd-sec fd-k" style={{ marginTop: 0 }}>{L.A}</div>
         <div className="fd-two">
           <div style={{ gridColumn: '1 / -1' }}>{L.name}: <V v={v.name} up w={110} /></div>
           <div>{L.ic}: <V v={v.ic} w={40} /></div>
@@ -920,7 +923,7 @@ const AOR: DocTemplate = {
           <div>{L.date}: <V v={v.date} date w={22} />&nbsp; {L.time}: <V v={v.time} time lang={en ? 'en' : 'ms'} w={16} /></div>
           <div style={{ gridColumn: '1 / -1' }}>{L.addr}: <V v={v.address} w={120} /></div>
         </div>
-        <div className="fd-sec">{L.B}</div>
+        <div className="fd-sec fd-k">{L.B}</div>
         <p className="fd-p" style={{ marginBottom: '1.2mm' }}><b>{L.dx}:</b> <V v={v.dx} w={100} /></p>
         <p style={{ marginBottom: '0.6mm' }}><b>{L.refused}:</b></p>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '4mm', marginBottom: '1mm' }}>
@@ -931,7 +934,7 @@ const AOR: DocTemplate = {
         <p className="fd-p" style={{ marginBottom: '1.2mm' }}><b>{L.advice}:</b> <V v={v.advice} w={90} /></p>
         {t(v.reason) && <p className="fd-p" style={{ marginBottom: '1.2mm' }}><b>{L.reason}:</b> {t(v.reason)}</p>}
         <p className="fd-p" style={{ marginBottom: 0 }}><b>{L.lang}:</b> <V v={L.langs[v.language] ?? v.language} w={30} /></p>
-        <div className="fd-sec">{L.C}</div>
+        <div className="fd-sec fd-k">{L.C}</div>
         <p className="fd-p" style={{ textAlign: 'justify' }}>
           {en ? (
             <>I, <V v={who} up w={62} /> (IC: <V v={whoIc} w={34} />){byRep ? <>, as the <b>{t(v.repRel) || 'representative'}</b> of the patient above,</> : ','} confirm that the doctor has clearly explained to me the patient&apos;s condition, the recommended treatment and the risks of not receiving it, including the possibility of serious harm or death. I have been given the opportunity to ask questions and I understand the explanation. Of my own free will, I decline {refusedText} and choose to leave the clinic at my own risk. I will not hold {clinic}, its doctors or staff responsible for any consequence of this decision. I understand that I may seek treatment again at this clinic or any health facility at any time.</>
@@ -939,7 +942,7 @@ const AOR: DocTemplate = {
             <>Saya, <V v={who} up w={62} /> (No. KP: <V v={whoIc} w={34} />){byRep ? <>, selaku <b>{t(v.repRel) || 'wakil'}</b> kepada pesakit di atas,</> : ','} mengaku bahawa doktor telah menerangkan kepada saya dengan jelas keadaan kesihatan pesakit, rawatan yang disyorkan dan risiko jika rawatan tersebut tidak diterima, termasuk kemungkinan kecederaan serius atau kematian. Saya telah diberi peluang untuk bertanya dan faham akan penerangan tersebut. Dengan kerelaan sendiri, saya menolak {refusedText} dan memilih untuk meninggalkan klinik atas risiko sendiri. Saya tidak akan mempertanggungjawabkan {clinic}, doktor dan kakitangannya atas sebarang akibat daripada keputusan ini. Saya faham bahawa saya boleh mendapatkan rawatan semula di klinik ini atau di mana-mana fasiliti kesihatan pada bila-bila masa.</>
           )}
         </p>
-        <div className="fd-sec">{L.D}</div>
+        <div className="fd-sec fd-k">{L.D}</div>
         <p className="fd-p" style={{ marginBottom: 0 }}>{L.doc}</p>
         <div className="fd-grow" />
         <div className="fd-small" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', columnGap: '6mm', flex: 'none' }}>

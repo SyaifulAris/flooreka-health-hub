@@ -358,7 +358,7 @@ export function DocumentEditor({ tpl, settings, doctors, onClose }: { tpl: DocTe
                     </div>
                   ))}
                   {sec.fields.some((f) => f.key === 'weight') && bmiNow && <p className="col-span-2 text-sm">BMI: <b>{bmiNow} kg/m²</b> (dikira automatik)</p>}
-                  {sec.fields.some((f) => f.kind === 'doctor') && <div className="col-span-2"><SignaturePad value={sig} onChange={(s) => { setSig(s); setShareFile(null); setDirty(true); }} /></div>}
+                  {sec.fields.some((f) => f.kind === 'doctor') && <div className="col-span-2"><SignaturePad ink={tpl.ink} value={sig} onChange={(s) => { setSig(s); setShareFile(null); setDirty(true); }} /></div>}
                 </div>
               </section>
             ))}
@@ -368,7 +368,7 @@ export function DocumentEditor({ tpl, settings, doctors, onClose }: { tpl: DocTe
                 <p className="mb-3 text-xs text-muted">Pilihan – untuk PDF/WhatsApp. Jika dicetak, boleh ditandatangani dengan pen. Tandatangan tidak disimpan.</p>
                 <div className="space-y-3">
                   {tpl.signatures.map((sg) => (
-                    <SignaturePad key={sg.key} label={sg.label} value={sigs[sg.key] ?? null} onChange={(x) => { setSigs((p) => ({ ...p, [sg.key]: x })); setShareFile(null); setDirty(true); }} />
+                    <SignaturePad key={sg.key} ink={tpl.ink} label={sg.label} value={sigs[sg.key] ?? null} onChange={(x) => { setSigs((p) => ({ ...p, [sg.key]: x })); setShareFile(null); setDirty(true); }} />
                   ))}
                 </div>
               </section>

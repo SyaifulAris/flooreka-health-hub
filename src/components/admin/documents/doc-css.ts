@@ -60,4 +60,5 @@ export const DOC_CSS = `
 .fd-mb0{margin-bottom:0}
 .fd-en{font-style:italic;color:#555;font-size:.82em;font-weight:400}
 .fd-sec .fd-en{color:#dbe3f1}
+.fd-sec.fd-k{background:none;color:#111;border-bottom:0.35mm solid #111;padding:0 0 .7mm 0}
 `;
