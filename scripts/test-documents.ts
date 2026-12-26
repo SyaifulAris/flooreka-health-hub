@@ -29,3 +29,14 @@ assert.equal(waNumber('123456789'), '60123456789');
 assert.equal(waNumber('12'), '');
 assert.equal(safeFileName('Surat Rujukan', 'Ali bin Abu (Jr.)', '26/12/2026'), 'Surat_Rujukan_Ali_bin_Abu_Jr._26_12_2026.pdf');
 console.log('Semua ujian utiliti dokumen LULUS');
+
+// Akaun nama pengguna
+import { loginEmail, usernameOf, accountLabel, USERNAME_RE } from '../src/lib/staff-account';
+assert.equal(loginEmail(' Ain '), 'ain@flooreka-health-hub.vercel.app');
+assert.equal(loginEmail('PTFJ'), 'ptfj@flooreka-health-hub.vercel.app');
+assert.equal(loginEmail('syaifularis88@gmail.com'), 'syaifularis88@gmail.com');
+assert.equal(usernameOf('salikin@flooreka-health-hub.vercel.app'), 'salikin');
+assert.equal(usernameOf('syaifularis88@gmail.com'), null);
+assert.equal(accountLabel('izan@flooreka-health-hub.vercel.app'), 'Nama pengguna: izan');
+assert.ok(USERNAME_RE.test('ptfj') && !USERNAME_RE.test('a') && !USERNAME_RE.test('ali baba'));
+console.log('Semua ujian akaun nama pengguna LULUS');

@@ -179,3 +179,15 @@ Buka **/admin → Dokumen Klinik** (log masuk sebagai pendaftar, admin, superadm
   - gaya kertas: `doc-css.ts`;
   - aset kepala surat: `public/dokumen/`.
 - Ujian: `npx tsx scripts/test-documents.ts`.
+
+## Akaun kakitangan dengan nama pengguna
+
+- Log masuk di **/admin** dengan **nama pengguna** (cth `ain`, huruf besar/kecil tidak penting) atau emel, bersama kata laluan.
+- Superadmin mengurus akaun di **Pengguna & Jemputan**:
+  - **Cipta akaun dengan nama pengguna**: untuk kakitangan tanpa emel.
+  - **Ikon kunci**: tetapkan kata laluan baharu jika kakitangan terlupa.
+  - **Jemput kakitangan (dengan emel)**: aliran kod jemputan lama, masih boleh digunakan.
+- Kakitangan menukar kata laluan sendiri di **Akaun Saya**.
+- Teknikal:
+  - Nama pengguna disimpan sebagai emel dalaman `<nama>@flooreka-health-hub.vercel.app` (tiada emel dihantar).
+  - Fungsi: `_staff_create_user`, `admin_create_staff_account`, `admin_set_staff_password` dalam `supabase/schema.sql`.

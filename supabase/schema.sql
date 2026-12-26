@@ -141,6 +141,79 @@ end $$;
 revoke all on function public.admin_delete_user(uuid) from public, anon;
 grant execute on function public.admin_delete_user(uuid) to authenticated;
 
+-- Akaun NAMA PENGGUNA (tanpa emel): log masuk dengan nama pengguna + kata laluan.
+-- Nama pengguna disimpan sebagai emel dalaman <nama>@flooreka-health-hub.vercel.app
+-- (tiada emel dihantar). Hanya superadmin boleh mencipta akaun & menetapkan semula kata laluan.
+create or replace function public._staff_create_user(p_username text, p_full_name text, p_role text, p_password text)
+returns uuid language plpgsql security definer set search_path = public, extensions as $$
+declare
+  v_user text := lower(btrim(coalesce(p_username, '')));
+  v_email text;
+  v_id uuid := gen_random_uuid();
+  v_code text;
+begin
+  if v_user !~ '^[a-z0-9][a-z0-9._-]{1,29}$' then
+    raise exception 'Nama pengguna tidak sah (2–30 aksara: huruf, nombor, titik, sengkang).';
+  end if;
+  if char_length(coalesce(p_password, '')) < 8 then
+    raise exception 'Kata laluan mesti sekurang-kurangnya 8 aksara.';
+  end if;
+  if p_role not in ('superadmin', 'admin', 'pendaftar', 'klinikal', 'editor') then
+    raise exception 'Peranan tidak sah.';
+  end if;
+  v_email := v_user || '@flooreka-health-hub.vercel.app';
+  if exists (select 1 from auth.users where lower(email) = v_email) then
+    raise exception 'Nama pengguna sudah digunakan.';
+  end if;
+  -- Guna aliran jemputan sedia ada supaya profil & peranan dicipta oleh handle_new_user()
+  insert into public.staff_invites (email, full_name, role, expires_at)
+  values (v_email, nullif(btrim(p_full_name), ''), p_role, now() + interval '10 minutes')
+  returning code into v_code;
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    confirmation_token, recovery_token, email_change_token_new, email_change, email_change_token_current,
+    phone_change, phone_change_token, reauthentication_token,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at, is_sso_user, is_anonymous)
+  values ('00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated', v_email,
+    crypt(p_password, gen_salt('bf', 10)), now(), '', '', '', '', '', '', '', '',
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    jsonb_build_object('invite_code', v_code, 'full_name', nullif(btrim(p_full_name), ''), 'username', v_user),
+    now(), now(), false, false);
+  insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
+  values (gen_random_uuid(), v_id, v_id::text, 'email',
+    jsonb_build_object('sub', v_id::text, 'email', v_email, 'email_verified', true, 'phone_verified', false), null, now(), now());
+  return v_id;
+end $$;
+revoke all on function public._staff_create_user(text, text, text, text) from public, anon, authenticated;
+
+create or replace function public.admin_create_staff_account(p_username text, p_full_name text, p_role text, p_password text)
+returns uuid language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_superadmin() then
+    raise exception 'Tidak dibenarkan.';
+  end if;
+  return public._staff_create_user(p_username, p_full_name, p_role, p_password);
+end $$;
+revoke all on function public.admin_create_staff_account(text, text, text, text) from public, anon;
+grant execute on function public.admin_create_staff_account(text, text, text, text) to authenticated;
+
+create or replace function public.admin_set_staff_password(target uuid, p_password text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not public.is_superadmin() then
+    raise exception 'Tidak dibenarkan.';
+  end if;
+  if target = auth.uid() then
+    raise exception 'Tukar kata laluan anda sendiri di Akaun Saya.';
+  end if;
+  if char_length(coalesce(p_password, '')) < 8 then
+    raise exception 'Kata laluan mesti sekurang-kurangnya 8 aksara.';
+  end if;
+  update auth.users set encrypted_password = crypt(p_password, gen_salt('bf', 10)), updated_at = now() where id = target;
+  if not found then raise exception 'Akaun tidak dijumpai.'; end if;
+end $$;
+revoke all on function public.admin_set_staff_password(uuid, text) from public, anon;
+grant execute on function public.admin_set_staff_password(uuid, text) to authenticated;
+
 -- -----------------------------------------------------------------------------
 -- 2. FUNGSI UTILITI
 -- -----------------------------------------------------------------------------

@@ -2,13 +2,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { LogOut, Lock, Loader2, LayoutDashboard, Clock, BarChart3, Users, AlertCircle, Plus, Trash2, Save, ExternalLink, Database, CheckCircle2, UserPlus, KeyRound, Copy, Send, UserCog, FileText } from 'lucide-react';
+import { LogOut, Lock, Loader2, LayoutDashboard, Clock, BarChart3, Users, AlertCircle, Plus, Trash2, Save, ExternalLink, Database, CheckCircle2, UserPlus, KeyRound, Copy, Send, UserCog, FileText, AtSign } from 'lucide-react';
 import { getSupabase, supabaseConfigured } from '@/lib/supabase';
 import { DAY_NAMES_MS } from '@/lib/clinic';
 import type { WeeklyHours } from '@/lib/types';
 import { RESOURCES, ROLE_LABEL, ROLE_HELP, isAdminRole, isManagerRole, type Role } from './resources';
 
 import { SITE_URL } from '@/lib/clinic';
+import { accountLabel, loginEmail, usernameOf, USERNAME_RE } from '@/lib/staff-account';
 import { ResourceManager } from './ResourceManager';
 import { DocumentsPanel } from './documents/DocumentsPanel';
 import { Icon } from '../ui/Icon';
@@ -58,13 +59,13 @@ function Login({ sb }: { sb: SupabaseClient }) {
     }
     setBusy(true);
     if (mode === 'login') {
-      const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+      const { error } = await sb.auth.signInWithPassword({ email: loginEmail(email), password });
       setBusy(false);
       if (error) {
         const f = fails + 1;
         setFails(f);
         if (f >= 5) setLockUntil(Date.now() + 60_000 * Math.min(10, f - 4));
-        setErr('Emel atau kata laluan tidak sah.');
+        setErr('Nama pengguna/emel atau kata laluan tidak sah.');
       }
       return;
     }
@@ -105,7 +106,10 @@ function Login({ sb }: { sb: SupabaseClient }) {
           <label className="mt-4 block"><span className="label">Nama penuh</span><input className="input" autoComplete="name" maxLength={120} value={fullName} onChange={(e) => setFullName(e.target.value)} /></label>
         </>
       )}
-      <label className="mt-4 block"><span className="label">Emel</span><input type="email" className="input" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+      <label className="mt-4 block">
+        <span className="label">{mode === 'login' ? 'Nama pengguna atau emel' : 'Emel'}</span>
+        <input type={mode === 'login' ? 'text' : 'email'} className="input" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} />
+      </label>
       <label className="mt-4 block"><span className="label">Kata laluan</span><input type="password" className="input" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
       {mode === 'signup' && (
         <>
@@ -119,7 +123,7 @@ function Login({ sb }: { sb: SupabaseClient }) {
         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : mode === 'login' ? <Lock className="h-4 w-4" aria-hidden /> : <UserPlus className="h-4 w-4" aria-hidden />}
         {mode === 'login' ? 'Log masuk' : 'Daftar akaun'}
       </button>
-      <p className="mt-4 text-xs text-muted">Lupa kata laluan? Minta superadmin klinik menetapkan semula akses anda (padam akaun & hantar jemputan baharu).</p>
+      <p className="mt-4 text-xs text-muted">Lupa kata laluan? Minta superadmin klinik menetapkan kata laluan baharu untuk anda.</p>
     </form>
   );
 }
@@ -274,7 +278,7 @@ function Stats({ sb }: { sb: SupabaseClient }) {
 
 /* ------------------------------------- Pengguna ------------------------------------- */
 type Invite = { id: string; email: string | null; full_name: string | null; role: Role; code: string; expires_at: string; used_at: string | null };
-const ROLES: Role[] = ['pendaftar', 'admin', 'editor', 'superadmin'];
+const ROLES: Role[] = ['pendaftar', 'admin', 'klinikal', 'editor', 'superadmin'];
 const fmtDT = (iso: string) => new Date(iso).toLocaleString('ms-MY', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 function inviteText(inv: Invite) {
@@ -289,6 +293,11 @@ function UsersAdmin({ sb, me }: { sb: SupabaseClient; me: string }) {
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<Invite | null>(null);
   const [confirmDel, setConfirmDel] = useState<Profile | null>(null);
+  const [acc, setAcc] = useState<{ username: string; full_name: string; role: Role; pw: string; pw2: string }>({ username: '', full_name: '', role: 'pendaftar', pw: '', pw2: '' });
+  const [accBusy, setAccBusy] = useState(false);
+  const [madeAcc, setMadeAcc] = useState<{ username: string; full_name: string; role: Role } | null>(null);
+  const [pwFor, setPwFor] = useState<Profile | null>(null);
+  const [newPw, setNewPw] = useState('');
   const load = useCallback(() => {
     sb.from('profiles').select('id,email,full_name,role').order('created_at').then(({ data }) => setRows((data as Profile[]) || []));
     sb.from('staff_invites').select('id,email,full_name,role,code,expires_at,used_at').is('used_at', null).order('created_at', { ascending: false }).then(({ data }) => setInvites((data as Invite[]) || []));
@@ -310,6 +319,29 @@ function UsersAdmin({ sb, me }: { sb: SupabaseClient; me: string }) {
     setForm({ full_name: '', email: '', role: 'pendaftar' });
     load();
   };
+  const createAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const u = acc.username.trim().toLowerCase();
+    if (!USERNAME_RE.test(u)) { setMsg({ ok: false, text: 'Nama pengguna 2–30 aksara: huruf, nombor, titik atau sengkang sahaja (tanpa ruang).' }); return; }
+    if (acc.pw.length < 8) { setMsg({ ok: false, text: 'Kata laluan mesti sekurang-kurangnya 8 aksara.' }); return; }
+    if (acc.pw !== acc.pw2) { setMsg({ ok: false, text: 'Pengesahan kata laluan tidak sepadan.' }); return; }
+    setAccBusy(true); setMsg(null);
+    const { error } = await sb.rpc('admin_create_staff_account', { p_username: u, p_full_name: acc.full_name.trim(), p_role: acc.role, p_password: acc.pw });
+    setAccBusy(false);
+    if (error) { setMsg({ ok: false, text: error.message }); return; }
+    setMadeAcc({ username: u, full_name: acc.full_name.trim(), role: acc.role });
+    setAcc({ username: '', full_name: '', role: 'pendaftar', pw: '', pw2: '' });
+    load();
+  };
+  const savePw = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pwFor) return;
+    if (newPw.length < 8) { setMsg({ ok: false, text: 'Kata laluan mesti sekurang-kurangnya 8 aksara.' }); return; }
+    const { error } = await sb.rpc('admin_set_staff_password', { target: pwFor.id, p_password: newPw });
+    setMsg(error ? { ok: false, text: error.message } : { ok: true, text: `Kata laluan baharu ditetapkan untuk ${usernameOf(pwFor.email) || pwFor.email}.` });
+    setPwFor(null); setNewPw('');
+  };
+  const accText = (a: { username: string }) => `Akaun Portal Kakitangan Poliklinik Flooreka Teras Jernang\n\n1. Buka ${SITE_URL}/admin\n2. Nama pengguna: ${a.username}\n3. Kata laluan: (diberikan secara berasingan)\n\nSelepas log masuk, tukar kata laluan di "Akaun Saya".`;
   const delInvite = async (id: string) => { await sb.from('staff_invites').delete().eq('id', id); if (created?.id === id) setCreated(null); load(); };
   const delUser = async () => {
     if (!confirmDel) return;
@@ -321,8 +353,38 @@ function UsersAdmin({ sb, me }: { sb: SupabaseClient; me: string }) {
   const copy = async (t: string) => { try { await navigator.clipboard.writeText(t); setMsg({ ok: true, text: 'Maklumat jemputan disalin.' }); } catch { setMsg({ ok: false, text: 'Tidak dapat menyalin. Sila salin secara manual.' }); } };
   return (
     <div className="space-y-6">
+      {msg && <p className={`flex gap-2 rounded-2xl p-3 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : 'bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-200'}`} role="status">{msg.ok ? <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden /> : <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />} {msg.text}</p>}
+      <form onSubmit={createAccount} className="card p-6" aria-labelledby="akaun-h">
+        <h2 id="akaun-h" className="flex items-center gap-2 text-xl"><AtSign className="h-5 w-5 text-brand-600" aria-hidden /> Cipta akaun dengan nama pengguna</h2>
+        <p className="mt-1 text-sm text-muted">Untuk kakitangan tanpa emel. Mereka log masuk di /admin dengan nama pengguna &amp; kata laluan ini, dan boleh menukar kata laluan sendiri di Akaun Saya.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="block"><span className="label">Nama pengguna *</span><input className="input" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" maxLength={30} required value={acc.username} onChange={(e) => setAcc({ ...acc, username: e.target.value })} placeholder="cth: ain" /></label>
+          <label className="block"><span className="label">Nama</span><input className="input" maxLength={120} value={acc.full_name} onChange={(e) => setAcc({ ...acc, full_name: e.target.value })} /></label>
+          <label className="block"><span className="label">Peranan</span>
+            <select className="input" value={acc.role} onChange={(e) => setAcc({ ...acc, role: e.target.value as Role })}>
+              {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+            </select>
+          </label>
+          <label className="block"><span className="label">Kata laluan *</span><input type="password" className="input" autoComplete="new-password" minLength={8} required value={acc.pw} onChange={(e) => setAcc({ ...acc, pw: e.target.value })} /></label>
+          <label className="block"><span className="label">Sahkan kata laluan *</span><input type="password" className="input" autoComplete="new-password" minLength={8} required value={acc.pw2} onChange={(e) => setAcc({ ...acc, pw2: e.target.value })} /></label>
+        </div>
+        <p className="mt-2 text-xs text-muted">{ROLE_HELP[acc.role]}</p>
+        <button className="btn-primary mt-4" disabled={accBusy}>{accBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <UserPlus className="h-4 w-4" aria-hidden />} Cipta akaun</button>
+        {madeAcc && (
+          <div className="mt-5 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-100" role="status">
+            <p className="font-bold">Akaun dicipta: {madeAcc.full_name || madeAcc.username} ({ROLE_LABEL[madeAcc.role]})</p>
+            <p className="mt-1">Nama pengguna: <span className="rounded-lg bg-white px-2 py-0.5 font-mono text-lg font-bold text-ink-900">{madeAcc.username}</span></p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className="btn-soft min-h-[40px] px-3 py-2 text-sm" onClick={() => copy(accText(madeAcc))}><Copy className="h-4 w-4" aria-hidden /> Salin arahan</button>
+              <a className="btn-wa min-h-[40px] px-3 py-2 text-sm" href={`https://wa.me/?text=${encodeURIComponent(accText(madeAcc))}`} target="_blank" rel="noopener noreferrer"><Send className="h-4 w-4" aria-hidden /> Kongsi melalui WhatsApp</a>
+            </div>
+            <p className="mt-2 text-xs">Arahan tidak mengandungi kata laluan – beritahu kata laluan secara berasingan.</p>
+          </div>
+        )}
+      </form>
+
       <form onSubmit={invite} className="card p-6" aria-labelledby="jemput-h">
-        <h2 id="jemput-h" className="flex items-center gap-2 text-xl"><UserPlus className="h-5 w-5 text-brand-600" aria-hidden /> Jemput kakitangan</h2>
+        <h2 id="jemput-h" className="flex items-center gap-2 text-xl"><UserPlus className="h-5 w-5 text-brand-600" aria-hidden /> Jemput kakitangan (dengan emel)</h2>
         <p className="mt-1 text-sm text-muted">Sistem menjana kod jemputan (sah 7 hari, sekali guna). Kakitangan mendaftar sendiri di /admin dengan emel yang sama dan mencipta kata laluan mereka sendiri.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <label className="block"><span className="label">Nama</span><input className="input" maxLength={120} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></label>
@@ -346,8 +408,6 @@ function UsersAdmin({ sb, me }: { sb: SupabaseClient; me: string }) {
           </div>
         )}
       </form>
-
-      {msg && <p className={`flex gap-2 rounded-2xl p-3 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : 'bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-200'}`} role="status">{msg.ok ? <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden /> : <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />} {msg.text}</p>}
 
       {invites.length > 0 && (
         <section aria-labelledby="pending-h">
@@ -377,23 +437,39 @@ function UsersAdmin({ sb, me }: { sb: SupabaseClient; me: string }) {
         <ul className="divide-y overflow-hidden rounded-3xl border border-line divide-[rgb(var(--line))]">
           {rows.map((p) => (
             <li key={p.id} className="flex flex-col gap-2 bg-[rgb(var(--surface))] p-4 sm:flex-row sm:items-center">
-              <div className="min-w-0 flex-1"><p className="font-semibold">{p.full_name || p.email}{p.id === me && <span className="chip ml-2 bg-brand-50 px-2 py-0 text-xs dark:bg-brand-900">Anda</span>}</p><p className="text-sm text-muted">{p.email}</p></div>
+              <div className="min-w-0 flex-1"><p className="font-semibold">{p.full_name || usernameOf(p.email) || p.email}{p.id === me && <span className="chip ml-2 bg-brand-50 px-2 py-0 text-xs dark:bg-brand-900">Anda</span>}</p><p className="text-sm text-muted">{accountLabel(p.email)}</p></div>
               <select className="input w-auto" value={p.role || ''} disabled={p.id === me} onChange={(e) => setRole(p.id, e.target.value)} aria-label={`Peranan ${p.email}`}>
                 <option value="">Tiada akses</option>
                 {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                {p.role && !ROLES.includes(p.role) && <option value={p.role}>{p.role === ('emr' as Role) ? 'Sistem EMR (Flooreka Klinik) sahaja' : p.role}</option>}
               </select>
+              {p.id !== me && <button className="btn-ghost min-h-[40px] px-3 py-2 text-sm" onClick={() => { setPwFor(p); setNewPw(''); }} aria-label={`Tetapkan kata laluan baharu untuk ${usernameOf(p.email) || p.email}`}><KeyRound className="h-4 w-4" aria-hidden /></button>}
               {p.id !== me && <button className="btn-ghost min-h-[40px] px-3 py-2 text-sm text-rose-600" onClick={() => setConfirmDel(p)} aria-label={`Padam akaun ${p.email}`}><Trash2 className="h-4 w-4" aria-hidden /></button>}
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-xs text-muted">Kakitangan lupa kata laluan: padam akaun, kemudian cipta jemputan baharu untuk emel yang sama.</p>
+        <p className="mt-2 text-xs text-muted">Kakitangan lupa kata laluan: tekan ikon kunci untuk menetapkan kata laluan baharu.</p>
       </section>
+
+      {pwFor && (
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-ink-950/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="setpw-h">
+          <form onSubmit={savePw} className="card w-full max-w-md p-6">
+            <h3 id="setpw-h" className="text-xl">Kata laluan baharu</h3>
+            <p className="mt-1 text-sm text-muted">{pwFor.full_name || usernameOf(pwFor.email) || pwFor.email} · {accountLabel(pwFor.email)}</p>
+            <label className="mt-4 block"><span className="label">Kata laluan baharu (min. 8 aksara)</span><input type="password" className="input" autoComplete="new-password" minLength={8} required autoFocus value={newPw} onChange={(e) => setNewPw(e.target.value)} /></label>
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" className="btn-ghost" onClick={() => setPwFor(null)}>Batal</button>
+              <button className="btn-primary"><KeyRound className="h-4 w-4" aria-hidden /> Tetapkan</button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {confirmDel && (
         <div className="fixed inset-0 z-[70] grid place-items-center bg-ink-950/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="deluser-h">
           <div className="card max-w-md p-6">
             <h3 id="deluser-h" className="text-xl">Padam akaun ini?</h3>
-            <p className="mt-2 text-muted">Akaun {confirmDel.email} akan dipadam secara kekal dan tidak lagi boleh log masuk. Kandungan yang telah dicipta tidak terjejas.</p>
+            <p className="mt-2 text-muted">Akaun {usernameOf(confirmDel.email) || confirmDel.email} akan dipadam secara kekal dan tidak lagi boleh log masuk. Kandungan yang telah dicipta tidak terjejas.</p>
             <div className="mt-6 flex justify-end gap-2">
               <button className="btn-ghost" onClick={() => setConfirmDel(null)}>Batal</button>
               <button className="btn bg-rose-600 text-white hover:bg-rose-700" onClick={delUser}><Trash2 className="h-4 w-4" aria-hidden /> Padam akaun</button>
@@ -427,7 +503,7 @@ function Account({ sb, profile }: { sb: SupabaseClient; profile: Profile & { rol
         <h2 className="text-xl">Maklumat akaun</h2>
         <dl className="mt-3 space-y-2 text-sm">
           <div><dt className="text-muted">Nama</dt><dd className="font-semibold">{profile.full_name || '—'}</dd></div>
-          <div><dt className="text-muted">Emel</dt><dd className="font-semibold">{profile.email}</dd></div>
+          <div><dt className="text-muted">{usernameOf(profile.email) ? 'Nama pengguna' : 'Emel'}</dt><dd className="font-semibold">{usernameOf(profile.email) || profile.email}</dd></div>
           <div><dt className="text-muted">Peranan</dt><dd className="font-semibold">{ROLE_LABEL[profile.role]}</dd><dd className="text-muted">{ROLE_HELP[profile.role]}</dd></div>
         </dl>
       </div>
@@ -505,7 +581,7 @@ export default function AdminApp() {
       <div className="card mx-auto max-w-md p-8 text-center">
         <Lock className="mx-auto h-10 w-10 text-amber-500" aria-hidden />
         <h1 className="mt-3 text-2xl">Akaun belum diberi akses</h1>
-        <p className="mt-2 text-muted">Akaun {session.user.email} belum diberi peranan. Sila hubungi superadmin klinik.</p>
+        <p className="mt-2 text-muted">Akaun {usernameOf(session.user.email) || session.user.email} belum diberi peranan. Sila hubungi superadmin klinik.</p>
         <button className="btn-ghost mt-6" onClick={() => sb.auth.signOut()}><LogOut className="h-4 w-4" aria-hidden /> Log keluar</button>
       </div>
     );
@@ -541,7 +617,7 @@ export default function AdminApp() {
     <div className="grid gap-6 lg:grid-cols-[270px_1fr]">
       <aside className="space-y-3 lg:sticky lg:top-28 lg:self-start">
         <div className="card p-4">
-          <p className="truncate font-bold">{profile.full_name || profile.email}</p>
+          <p className="truncate font-bold">{profile.full_name || usernameOf(profile.email) || profile.email}</p>
           <p className="text-sm text-muted">{ROLE_LABEL[role]}</p>
           <div className="mt-3 flex gap-2">
             <Link href="/" className="btn-ghost min-h-[40px] flex-1 px-3 py-2 text-sm" target="_blank"><ExternalLink className="h-4 w-4" aria-hidden /> Laman</Link>
