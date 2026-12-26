@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Menu, X, Phone, MapPin, ChevronDown, Accessibility, Globe } from 'lucide-react';
+import { Menu, X, Phone, MapPin, ChevronDown, Accessibility, Globe, LogIn } from 'lucide-react';
 import { CLINIC } from '@/lib/clinic';
 import { T, useLang, type DictKey } from '@/lib/i18n';
 import { waLink } from '@/lib/whatsapp';
@@ -47,6 +47,16 @@ export function LangToggle({ className = '' }: { className?: string }) {
         </button>
       ))}
     </div>
+  );
+}
+
+/** Pautan log masuk portal kakitangan (pendaftar, admin, doktor). */
+function StaffLogin({ className = '', onClick }: { className?: string; onClick?: () => void }) {
+  const { lang } = useLang();
+  return (
+    <Link href="/admin" rel="nofollow" className={className} onClick={onClick}>
+      <LogIn className="h-4 w-4" aria-hidden /> {lang === 'en' ? 'Staff login' : 'Log Masuk Pendaftar'}
+    </Link>
   );
 }
 
@@ -112,7 +122,10 @@ export function Header() {
               <MapPin className="h-4 w-4" aria-hidden /> Taman Jernang Jaya, 43000 Kajang
             </Link>
           </div>
-          <LangToggle className="border-white/25 [&_button[aria-pressed=false]]:hover:bg-white/10" />
+          <div className="flex items-center gap-2">
+            <StaffLogin className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/25 px-3 font-semibold transition hover:bg-white/10" />
+            <LangToggle className="border-white/25 [&_button[aria-pressed=false]]:hover:bg-white/10" />
+          </div>
         </div>
       </aside>
       <header
@@ -224,6 +237,7 @@ export function Header() {
             <div className="mb-4 rounded-2xl bg-brand-50 p-3 text-sm text-brand-900 dark:bg-brand-950 dark:text-brand-100">
               <OpenStatusBadge />
             </div>
+            <StaffLogin className="btn-ghost mb-4 min-h-[44px] w-full py-2 text-sm" onClick={() => setOpen(false)} />
             <nav aria-label="Navigasi mudah alih">
               <ul className="space-y-1">
                 {[...PRIMARY, ...MORE].map((n) => (
