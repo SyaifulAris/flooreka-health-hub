@@ -589,6 +589,96 @@ insert into public.document_settings (id, phone, email) values (1, '+6017-402 99
 on conflict (id) do nothing;
 
 -- -----------------------------------------------------------------------------
+-- 9c. PROGRAM PENGURUSAN BERAT BADAN (MOUNJARO) – portal kakitangan sahaja
+--   Data pesakit hanya boleh dibaca/ditulis oleh kakitangan log masuk (is_doc_user).
+--   Padam hanya oleh admin/superadmin. Fail (gambar/PDF susulan & body fat) dalam
+--   bucket PERIBADI 'wm-files' – dibuka melalui pautan bertandatangan sahaja.
+-- -----------------------------------------------------------------------------
+create table if not exists public.wm_patients (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 2 and 120),
+  ic text check (char_length(ic) <= 30),
+  phone text check (char_length(phone) <= 30),
+  sex text check (sex in ('L', 'P')),
+  dob date,
+  height_cm numeric(5,1) check (height_cm between 80 and 250),
+  start_date date,
+  target_weight_kg numeric(5,1) check (target_weight_kg between 20 and 400),
+  status text not null default 'aktif' check (status in ('aktif', 'berhenti', 'tamat')),
+  notes text check (char_length(notes) <= 2000),
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.wm_visits (
+  id uuid primary key default gen_random_uuid(),
+  patient_id uuid not null references public.wm_patients (id) on delete cascade,
+  visit_date date not null,
+  weight_kg numeric(5,1) check (weight_kg between 20 and 400),
+  body_fat_pct numeric(4,1) check (body_fat_pct between 1 and 80),
+  fat_mass_kg numeric(5,1) check (fat_mass_kg between 1 and 300),
+  muscle_mass_kg numeric(5,1) check (muscle_mass_kg between 5 and 150),
+  visceral_fat numeric(4,1) check (visceral_fat between 1 and 60),
+  body_water_pct numeric(4,1) check (body_water_pct between 10 and 90),
+  bmr_kcal int check (bmr_kcal between 500 and 5000),
+  metabolic_age int check (metabolic_age between 10 and 100),
+  waist_cm numeric(5,1) check (waist_cm between 40 and 250),
+  sbp int check (sbp between 60 and 260),
+  dbp int check (dbp between 30 and 160),
+  dose_mg numeric(4,1) check (dose_mg in (2.5, 5, 7.5, 10, 12.5, 15)),
+  side_effects text[] not null default '{}',
+  missed_doses int check (missed_doses between 0 and 10),
+  notes text check (char_length(notes) <= 1000),
+  source text not null default 'manual' check (source in ('manual', 'ocr', 'import')),
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists wm_visits_patient_date on public.wm_visits (patient_id, visit_date);
+create table if not exists public.wm_files (
+  id uuid primary key default gen_random_uuid(),
+  patient_id uuid not null references public.wm_patients (id) on delete cascade,
+  visit_id uuid references public.wm_visits (id) on delete set null,
+  kind text not null check (kind in ('fup', 'bodyfat', 'lain')),
+  path text not null unique,
+  file_name text check (char_length(file_name) <= 200),
+  mime text,
+  size_bytes int,
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now()
+);
+create index if not exists wm_files_patient on public.wm_files (patient_id);
+do $$
+declare t text;
+begin
+  foreach t in array array['wm_patients', 'wm_visits', 'wm_files'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists "wm: baca" on public.%I', t);
+    execute format('create policy "wm: baca" on public.%I for select to authenticated using (public.is_doc_user())', t);
+    execute format('drop policy if exists "wm: cipta" on public.%I', t);
+    execute format('create policy "wm: cipta" on public.%I for insert to authenticated with check (public.is_doc_user())', t);
+    execute format('drop policy if exists "wm: kemas kini" on public.%I', t);
+    execute format('create policy "wm: kemas kini" on public.%I for update to authenticated using (public.is_doc_user()) with check (public.is_doc_user())', t);
+    execute format('drop policy if exists "wm: padam" on public.%I', t);
+    execute format('create policy "wm: padam" on public.%I for delete to authenticated using (public.is_admin())', t);
+  end loop;
+end $$;
+drop trigger if exists trg_wm_patients_updated on public.wm_patients;
+create trigger trg_wm_patients_updated before update on public.wm_patients for each row execute function public.set_updated_at();
+drop trigger if exists trg_wm_visits_updated on public.wm_visits;
+create trigger trg_wm_visits_updated before update on public.wm_visits for each row execute function public.set_updated_at();
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('wm-files', 'wm-files', false, 10485760, array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+on conflict (id) do update set public = false, file_size_limit = 10485760, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+drop policy if exists "wm-files: baca" on storage.objects;
+create policy "wm-files: baca" on storage.objects for select to authenticated using (bucket_id = 'wm-files' and public.is_doc_user());
+drop policy if exists "wm-files: muat naik" on storage.objects;
+create policy "wm-files: muat naik" on storage.objects for insert to authenticated with check (bucket_id = 'wm-files' and public.is_doc_user());
+drop policy if exists "wm-files: padam" on storage.objects;
+create policy "wm-files: padam" on storage.objects for delete to authenticated using (bucket_id = 'wm-files' and public.is_admin());
+
+-- -----------------------------------------------------------------------------
 -- 10. SUPERADMIN PERTAMA (sekali sahaja)
 --   1) Cipta jemputan bootstrap (kod dijana automatik):
 --        insert into public.staff_invites (email, role, full_name)

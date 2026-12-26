@@ -192,3 +192,39 @@ Buka **/admin → Dokumen Klinik** (log masuk sebagai pendaftar, admin, superadm
 - Teknikal:
   - Nama pengguna disimpan sebagai emel dalaman `<nama>@flooreka-health-hub.vercel.app` (tiada emel dihantar).
   - Fungsi: `_staff_create_user`, `admin_create_staff_account`, `admin_set_staff_password` dalam `supabase/schema.sql`.
+
+## Program Mounjaro (portal kakitangan)
+
+**Akses:** /admin → **Program Mounjaro**, untuk superadmin, admin, pendaftar dan anggota klinikal. Hanya admin dan superadmin boleh memadam.
+
+**Data dan privasi:**
+- Data pesakit disimpan dalam Supabase. Jadual: `wm_patients`, `wm_visits`, `wm_files`.
+- Gambar dan PDF disimpan dalam bucket **peribadi** `wm-files`, dan dibuka melalui pautan sementara 1 jam.
+- Tidak dipaparkan di laman awam.
+- Tirzepatide ialah Racun Kumpulan B dan tidak boleh diiklankan kepada orang awam.
+
+**Imbas gambar / PDF:**
+- Cara guna: pilih jenis (Body fat analysis / Rekod susulan / Lain-lain), kemudian muat naik.
+- OCR berjalan **dalam pelayar**: percuma, dan tiada data dihantar ke pihak luar. Ia menggunakan Tesseract.js dan pdf.js, yang dihos sendiri di `public/ocr/`.
+- Kakitangan **mesti menyemak** setiap nilai sebelum menyimpan.
+- Jika tarikh lawatan sama sudah ada, nilai baharu digabungkan ke lawatan itu.
+- Teks bercetak (slip Tanita/InBody, PDF) dibaca dengan baik. Tulisan tangan kurang tepat.
+
+**Analisis automatik** (berasaskan peraturan, untuk semakan doktor):
+- % penurunan berat dan kadar seminggu
+- pencapaian ≥5/10/15/20%
+- BMI mengikut ambang Asia (23 / 27.5)
+- perubahan lemak badan, dan bahagian berat hilang yang merupakan otot
+- eskalasi dos < 4 minggu
+- < 5% selepas 12 minggu
+- penurunan pantas atau plateau
+- kesan sampingan dan susulan tertunggak (> 35 hari)
+
+**Eksport Excel:** butang di senarai pesakit. Ia menghasilkan helaian "Ringkasan pesakit" dan "Lawatan".
+
+**Teknikal:**
+- CSP membenarkan `'wasm-unsafe-eval'` untuk OCR WebAssembly. Ia tidak membenarkan `eval` JavaScript.
+- Ujian: `npx tsx scripts/test-mounjaro.ts`.
+- Untuk mengemas kini fail OCR:
+  - salin `node_modules/tesseract.js/dist/worker.min.js` ke `public/ocr/tesseract-worker.min.js`;
+  - salin `tesseract.js-core/*-lstm.wasm.js` dan `pdfjs-dist/build/pdf(.worker).min.mjs` ke `public/ocr/`.

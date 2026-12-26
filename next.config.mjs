@@ -8,7 +8,8 @@ const GOOGLE_REVIEW_URL = `https://search.google.com/local/writereview?placeid=$
 
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''),
+  // 'wasm-unsafe-eval': OCR dalam pelayar (Tesseract WebAssembly) untuk Program Mounjaro – tidak membenarkan eval JavaScript
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" + (process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''),
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${supabaseHost}`.trim(),
   "font-src 'self' data:",
