@@ -149,3 +149,33 @@ Butang **Dengar suara** memainkan rakaman suara lelaki "Chris" (ElevenLabs, mode
   1. `npx tsx scripts/salikin-voice-list.ts > senarai.json`. Medan `speech` ialah teks untuk dibaca (999 sudah dieja).
   2. Jana setiap ayat dengan ElevenLabs, voice_id `iP95p4xoKVk53GoZ742B` ("Chris"), stability 0.55, similarity 0.75. Simpan sebagai `<kunci>.mp3` dalam satu folder.
   3. `python3 scripts/salikin-voice-build.py <folder>`. Skrip ini memangkas senyap, menyeragamkan kekuatan bunyi, mengekod ke 64 kbps dan menulis semula `salikin-audio.ts`.
+
+## Dokumen Klinik (portal kakitangan)
+
+Buka **/admin → Dokumen Klinik** (log masuk sebagai pendaftar, admin, superadmin atau anggota klinikal). Pautan terus: `/admin?bahagian=dokumen`.
+
+- 8 templat berdasarkan templat Word/PDF klinik:
+  - Surat Rujukan
+  - Pengesahan Menjaga Anak Sakit
+  - Perakuan Cuti Kuarantin
+  - Borang Pemeriksaan Kesihatan
+  - Laporan Makmal Influenza & COVID-19
+  - Laporan Ujian Influenza A & B
+  - Laporan Ujian Dadah Urin
+  - Surat Am (kepala surat)
+- Cara guna: isi borang → semak pratonton A4. Kemudian:
+  - **Cetak**, atau
+  - **PDF** (muat turun), atau
+  - **WhatsApp**: di telefon, pilih WhatsApp terus. Di komputer, PDF dimuat turun dan WhatsApp dibuka, kemudian lampirkan fail itu.
+- No. MyKad mengisi tarikh lahir, umur dan jantina secara automatik. Semua medan boleh diubah. Medan kosong dicetak sebagai garisan untuk ditulis tangan.
+- Tandatangan digital doktor adalah pilihan. Ia dilukis setiap kali dan tidak disimpan.
+- **Privasi:** maklumat pesakit tidak disimpan di Supabase atau pelayar; ia hilang apabila dokumen ditutup. Yang disimpan hanyalah:
+  - senarai doktor penandatangan (nama + No. MMC, jadual `document_doctors`);
+  - kepala surat (jadual `document_settings`).
+  Kedua-duanya boleh dibaca oleh kakitangan log masuk sahaja.
+- Pendaftar, admin dan superadmin mengurus doktor dan kepala surat di bahagian bawah halaman Dokumen Klinik.
+- Kod:
+  - templat: `src/components/admin/documents/templates.tsx`;
+  - gaya kertas: `doc-css.ts`;
+  - aset kepala surat: `public/dokumen/`.
+- Ujian: `npx tsx scripts/test-documents.ts`.

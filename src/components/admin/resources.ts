@@ -29,8 +29,8 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const ROLE_HELP: Record<Role, string> = {
   superadmin: 'Semua kuasa, termasuk urus pengguna & jemputan.',
   admin: 'Terbit kandungan kesihatan dan urus maklumat klinik.',
-  pendaftar: 'Promosi & pengumuman, waktu operasi, perkhidmatan, doktor, ruang menunggu; sedia draf kandungan.',
-  klinikal: 'Peranan lama – Kalkulator Klinikal kini terbuka kepada umum di /kalkulator/klinikal.',
+  pendaftar: 'Dokumen Klinik, promosi & pengumuman, waktu operasi, perkhidmatan, doktor, ruang menunggu; sedia draf kandungan.',
+  klinikal: 'Dokumen Klinik sahaja (surat & laporan pesakit). Kalkulator Klinikal terbuka kepada umum.',
   editor: 'Sedia draf kandungan kesihatan untuk disemak doktor.',
 };
 /** Boleh terbit kandungan kesihatan & padam */

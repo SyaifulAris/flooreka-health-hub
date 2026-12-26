@@ -12,7 +12,7 @@ create extension if not exists pgcrypto;
 --    admin      : doktor penyemak – terbit kandungan kesihatan + urus maklumat klinik
 --    pendaftar  : kaunter – promosi & pengumuman, waktu operasi, perkhidmatan,
 --                 doktor, slaid ruang menunggu; boleh sedia DRAF kandungan kesihatan
---    klinikal   : anggota klinikal (doktor/MA/JM) – Kalkulator Klinikal sahaja
+--    klinikal   : anggota klinikal (doktor/MA/JM) – Dokumen Klinik sahaja
 --    editor     : sedia draf kandungan kesihatan sahaja
 -- -----------------------------------------------------------------------------
 create table if not exists public.profiles (
@@ -467,6 +467,53 @@ create policy "media: staf kemas kini" on storage.objects for update to authenti
 drop policy if exists "media: admin padam" on storage.objects;
 drop policy if exists "media: pengurus padam" on storage.objects;
 create policy "media: pengurus padam" on storage.objects for delete to authenticated using (bucket_id = 'media' and public.is_manager());
+
+-- -----------------------------------------------------------------------------
+-- 9b. DOKUMEN KLINIK (surat & laporan pesakit di portal kakitangan)
+--   - Maklumat pesakit TIDAK disimpan di pangkalan data: borang diisi dan dicetak /
+--     dijana PDF dalam pelayar sahaja.
+--   - Hanya senarai doktor penandatangan (nama + no. MMC) dan maklumat kepala surat
+--     disimpan, boleh dibaca oleh superadmin, admin, pendaftar & anggota klinikal.
+-- -----------------------------------------------------------------------------
+create or replace function public.is_doc_user() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select role in ('superadmin', 'admin', 'pendaftar', 'klinikal') from public.profiles where id = auth.uid()), false)
+$$;
+
+create table if not exists public.document_doctors (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 2 and 120),
+  mmc_no text check (char_length(mmc_no) <= 40),
+  active boolean not null default true,
+  sort int not null default 0,
+  updated_at timestamptz not null default now()
+);
+alter table public.document_doctors enable row level security;
+drop trigger if exists trg_document_doctors_updated on public.document_doctors;
+create trigger trg_document_doctors_updated before update on public.document_doctors for each row execute function public.set_updated_at();
+drop policy if exists "doktor dokumen: baca" on public.document_doctors;
+create policy "doktor dokumen: baca" on public.document_doctors for select to authenticated using (public.is_doc_user());
+drop policy if exists "doktor dokumen: pengurus tulis" on public.document_doctors;
+create policy "doktor dokumen: pengurus tulis" on public.document_doctors for all to authenticated using (public.is_manager()) with check (public.is_manager());
+
+create table if not exists public.document_settings (
+  id int primary key default 1 check (id = 1),
+  clinic_name text not null default 'POLIKLINIK FLOOREKA TERAS JERNANG' check (char_length(clinic_name) <= 120),
+  address text not null default 'No. 43 (GF), Jalan Jernang Jaya 1, Taman Jernang Jaya, 43000 Kajang, Selangor' check (char_length(address) <= 250),
+  phone text check (char_length(phone) <= 80),
+  email text check (char_length(email) <= 120),
+  updated_at timestamptz not null default now()
+);
+alter table public.document_settings enable row level security;
+drop trigger if exists trg_document_settings_updated on public.document_settings;
+create trigger trg_document_settings_updated before update on public.document_settings for each row execute function public.set_updated_at();
+drop policy if exists "tetapan dokumen: baca" on public.document_settings;
+create policy "tetapan dokumen: baca" on public.document_settings for select to authenticated using (public.is_doc_user());
+drop policy if exists "tetapan dokumen: pengurus kemas kini" on public.document_settings;
+create policy "tetapan dokumen: pengurus kemas kini" on public.document_settings for update to authenticated using (public.is_manager()) with check (public.is_manager());
+-- Nilai awal diambil daripada templat laporan makmal klinik (boleh diubah di portal)
+insert into public.document_settings (id, phone, email) values (1, '+6017-402 9984', 'polikliflooreka.TJ@gmail.com')
+on conflict (id) do nothing;
 
 -- -----------------------------------------------------------------------------
 -- 10. SUPERADMIN PERTAMA (sekali sahaja)

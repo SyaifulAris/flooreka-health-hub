@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { LogOut, Lock, Loader2, LayoutDashboard, Clock, BarChart3, Users, AlertCircle, Plus, Trash2, Save, ExternalLink, Database, CheckCircle2, UserPlus, KeyRound, Copy, Send, UserCog } from 'lucide-react';
+import { LogOut, Lock, Loader2, LayoutDashboard, Clock, BarChart3, Users, AlertCircle, Plus, Trash2, Save, ExternalLink, Database, CheckCircle2, UserPlus, KeyRound, Copy, Send, UserCog, FileText } from 'lucide-react';
 import { getSupabase, supabaseConfigured } from '@/lib/supabase';
 import { DAY_NAMES_MS } from '@/lib/clinic';
 import type { WeeklyHours } from '@/lib/types';
@@ -10,6 +10,7 @@ import { RESOURCES, ROLE_LABEL, ROLE_HELP, isAdminRole, isManagerRole, type Role
 
 import { SITE_URL } from '@/lib/clinic';
 import { ResourceManager } from './ResourceManager';
+import { DocumentsPanel } from './documents/DocumentsPanel';
 import { Icon } from '../ui/Icon';
 
 type Profile = { id: string; email: string | null; full_name: string | null; role: Role | null };
@@ -463,6 +464,7 @@ function Overview({ sb, role, go }: { sb: SupabaseClient; role: Role; go: (id: s
       <div className="card p-6">
         <h3 className="text-xl">Panduan ringkas</h3>
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-muted">
+          {role !== 'editor' && <li><strong>Dokumen Klinik</strong> – surat rujukan, kuarantin, menjaga anak, laporan makmal & dadah urin, pemeriksaan kesihatan; cetak atau kongsi PDF melalui WhatsApp (maklumat pesakit tidak disimpan).</li>}
           <li><strong>Promosi & Pengumuman</strong> – tambah poster, harga, tarikh mula/tamat, atau hebahan cuti umum; yang tamat disembunyikan secara automatik{!isManagerRole(role) && ' (pendaftar/admin sahaja)'}.</li>
           <li><strong>Waktu Operasi & Tetapan</strong> – kemas kini waktu operasi dan hebahan kecemasan{!isManagerRole(role) && ' (pendaftar/admin sahaja)'}.</li>
           <li><strong>Artikel, Hebahan Kesihatan, Kuiz, Tip</strong> – simpan sebagai Draf → Untuk Semakan → admin (doktor) menerbitkan.</li>
@@ -510,6 +512,8 @@ export default function AdminApp() {
   }
   const role = profile.role;
   const staffNav = role !== 'klinikal';
+  const docNav = role === 'superadmin' || role === 'admin' || role === 'pendaftar' || role === 'klinikal';
+  const dokumen = { id: 'dokumen', title: 'Dokumen Klinik', icon: <FileText className="h-5 w-5" aria-hidden /> };
   const resNav = (id: string) => {
     const r = RESOURCES.find((x) => x.id === id)!;
     return { id: r.id, title: r.title, icon: <Icon name={r.icon} className="h-5 w-5" /> };
@@ -518,12 +522,13 @@ export default function AdminApp() {
     ...(staffNav
       ? [
           { id: 'ringkasan', title: 'Ringkasan', icon: <LayoutDashboard className="h-5 w-5" aria-hidden /> },
+          ...(docNav ? [dokumen] : []),
           resNav('promosi'),
           { id: 'tetapan', title: 'Waktu Operasi & Tetapan', icon: <Clock className="h-5 w-5" aria-hidden /> },
           ...['ruang-menunggu', 'perkhidmatan', 'doktor', 'artikel', 'hebahan', 'kuiz', 'tip'].map(resNav),
           { id: 'statistik', title: 'Statistik Penggunaan', icon: <BarChart3 className="h-5 w-5" aria-hidden /> },
         ]
-      : []),
+      : docNav ? [dokumen] : []),
     ...(role === 'superadmin' ? [{ id: 'pengguna', title: 'Pengguna & Jemputan', icon: <Users className="h-5 w-5" aria-hidden /> }] : []),
     { id: 'akaun', title: 'Akaun Saya', icon: <UserCog className="h-5 w-5" aria-hidden /> },
   ];
@@ -556,6 +561,7 @@ export default function AdminApp() {
         <h1 id="admin-h" className="mb-5 text-3xl">{current.title}</h1>
         {active === 'ringkasan' && <Overview sb={sb} role={role} go={setSection} />}
         {active === 'tetapan' && <SettingsEditor sb={sb} role={role} />}
+        {active === 'dokumen' && docNav && <DocumentsPanel sb={sb} canManage={isManagerRole(role)} />}
         {active === 'statistik' && <Stats sb={sb} />}
         {active === 'pengguna' && role === 'superadmin' && <UsersAdmin sb={sb} me={profile.id} />}
         {active === 'akaun' && <Account sb={sb} profile={{ ...profile, role }} />}
