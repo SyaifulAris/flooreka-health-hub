@@ -154,13 +154,12 @@ Butang **Dengar suara** memainkan rakaman suara lelaki "Chris" (ElevenLabs, mode
 
 Buka **/admin → Dokumen Klinik** (log masuk sebagai pendaftar, admin, superadmin atau anggota klinikal). Pautan terus: `/admin?bahagian=dokumen`.
 
-- 9 templat berdasarkan templat Word/PDF klinik:
+- 8 templat berdasarkan templat Word/PDF klinik:
   - Surat Rujukan
   - Pengesahan Menjaga Anak Sakit
   - Perakuan Cuti Kuarantin
   - Borang Pemeriksaan Kesihatan
   - Laporan Makmal Influenza & COVID-19
-  - Laporan Ujian Influenza A & B
   - Laporan Ujian Dadah Urin
   - Laporan UFEME (dipstik 11 parameter)
   - Surat Am (kepala surat)

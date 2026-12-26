@@ -5,7 +5,7 @@
  */
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Baby, ClipboardCheck, Droplets, FileSignature, FlaskConical, HeartPulse, House, Microscope, Send, TestTube } from 'lucide-react';
+import { Baby, ClipboardCheck, Droplets, FileSignature, FlaskConical, HeartPulse, House, Microscope, Send } from 'lucide-react';
 import { bmi, daysInclusive, fmtDate, fmtTime } from './doc-utils';
 
 export type Lang = 'ms' | 'en';
@@ -437,100 +437,6 @@ const LAB: DocTemplate = {
 };
 
 /* ------------------------------------------------------------------ */
-/* 5. Influenza A & B Test Report (terperinci)                         */
-/* ------------------------------------------------------------------ */
-const RES3 = o(['POSITIVE', 'Positif'], ['NEGATIVE', 'Negatif'], ['INVALID', 'Tidak sah']);
-const FLU: DocTemplate = {
-  id: 'influenza-ab', title: 'Laporan Ujian Influenza A & B', desc: 'Influenza A & B test report (butiran penuh + pengesahan doktor)', lang: 'en', icon: TestTube,
-  fileStem: 'Laporan_Ujian_Influenza', nameKey: 'name', today: ['testDate', 'certDate'], now: ['testTime'],
-  defaults: { testType: 'rat', specimen: 'nasal' },
-  auto: { ic: 'ic', dob: 'dob', sex: 'sex', sexValues: ['MALE', 'FEMALE'], age: 'age', ref: 'testDate' },
-  sections: [
-    { title: 'A. Butiran pesakit', fields: [
-      { key: 'name', label: 'Nama pesakit', kind: 'text', max: 120 },
-      { key: 'ic', label: 'NRIC / Pasport', kind: 'ic', max: 30, half: true },
-      { key: 'contact', label: 'No. telefon', kind: 'text', max: 20, half: true },
-      { key: 'dob', label: 'Tarikh lahir', kind: 'date', half: true },
-      { key: 'age', label: 'Umur', kind: 'text', max: 30, half: true },
-      { key: 'sex', label: 'Jantina', kind: 'choice', options: SEX_EN },
-      { key: 'testDate', label: 'Tarikh ujian', kind: 'date', half: true },
-      { key: 'testTime', label: 'Masa', kind: 'time', half: true },
-      { key: 'address', label: 'Alamat', kind: 'textarea', rows: 2, max: 200 },
-    ] },
-    { title: 'B. Maklumat ujian', fields: [
-      { key: 'testType', label: 'Jenis ujian', kind: 'choice', options: o(['rat', 'Rapid Antigen Test'], ['other', 'Lain-lain']) },
-      { key: 'testOther', label: 'Jika lain-lain, nyatakan', kind: 'text', max: 60 },
-      { key: 'specimen', label: 'Spesimen', kind: 'choice', options: o(['nasal', 'Nasal swab'], ['np', 'Nasopharyngeal swab']) },
-      { key: 'symptoms', label: 'Simptom / nota klinikal', kind: 'textarea', rows: 2, max: 250 },
-    ] },
-    { title: 'C. Keputusan', fields: [
-      { key: 'fluA', label: 'Influenza A', kind: 'choice', options: RES3 },
-      { key: 'remA', label: 'Catatan Influenza A', kind: 'text', max: 60 },
-      { key: 'fluB', label: 'Influenza B', kind: 'choice', options: RES3 },
-      { key: 'remB', label: 'Catatan Influenza B', kind: 'text', max: 60 },
-    ] },
-    { title: 'D. Pengesahan doktor', fields: [DOCTOR, { key: 'certDate', label: 'Tarikh pengesahan', kind: 'date', half: true }] },
-  ],
-  render: (v, c) => {
-    const inv = v.fluA === 'INVALID' || v.fluB === 'INVALID';
-    const both = !!v.fluA && !!v.fluB;
-    return (
-      <Page c={c}>
-        <div className="fd-ttl fd-navy"><span>INFLUENZA A &amp; B TEST REPORT</span></div>
-        <div className="fd-sec" style={{ marginTop: 0 }}>A. PATIENT DETAILS</div>
-        <div className="fd-two fd-small">
-          <div>Patient Name: <V v={v.name} up w={50} /></div>
-          <div>NRIC / Passport No.: <V v={v.ic} w={40} /></div>
-          <div>Date of Birth: <V v={v.dob} date w={22} />&nbsp; Age: <V v={v.age} w={18} /></div>
-          <div>Sex: <CB on={v.sex === 'MALE'} label="Male" /><CB on={v.sex === 'FEMALE'} label="Female" /></div>
-          <div>Date of Test: <V v={v.testDate} date w={22} />&nbsp; Time: <V v={v.testTime} time w={18} /></div>
-          <div>Contact No.: <V v={v.contact} w={45} /></div>
-          <div style={{ gridColumn: '1 / -1' }}>Address: <V v={v.address} w={140} /></div>
-        </div>
-        <div className="fd-sec">B. TEST INFORMATION</div>
-        <div className="fd-two fd-small">
-          <div>Test Type: <CB on={v.testType === 'rat'} label="Rapid Antigen Test" /><CB on={v.testType === 'other'} label={<>Other: {t(v.testOther) ? <b>{t(v.testOther)}</b> : <V w={18} />}</>} /></div>
-          <div>Specimen: <CB on={v.specimen === 'nasal'} label="Nasal swab" /><CB on={v.specimen === 'np'} label="Nasopharyngeal swab" /></div>
-          <div style={{ gridColumn: '1 / -1' }}>Symptoms / Clinical Notes: <V v={v.symptoms} w={110} /></div>
-        </div>
-        <div className="fd-sec">C. TEST RESULTS</div>
-        <table className="fd-tbl fd-small">
-          <thead><tr><th style={{ width: '32mm' }}>Test Parameter</th><th>Result</th><th style={{ width: '50mm' }}>Remarks</th></tr></thead>
-          <tbody>
-            {([['Influenza A', v.fluA, v.remA], ['Influenza B', v.fluB, v.remB]] as const).map(([n, r, rem]) => (
-              <tr key={n}>
-                <td><b>{n}</b></td>
-                <td><CB on={r === 'POSITIVE'} label="Positive" /><CB on={r === 'NEGATIVE'} label="Negative" /><CB on={r === 'INVALID'} label="Invalid" /></td>
-                <td>{t(rem) || ''}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="fd-p fd-small">
-          <b>Overall Interpretation:</b>{' '}
-          <CB on={!inv && v.fluA === 'POSITIVE'} label="Influenza A detected" />
-          <CB on={!inv && v.fluB === 'POSITIVE'} label="Influenza B detected" />
-          <CB on={both && !inv && v.fluA === 'NEGATIVE' && v.fluB === 'NEGATIVE'} label="Not detected" />
-          <CB on={inv} label="Invalid / Repeat test" />
-        </p>
-        <div className="fd-sec">D. DOCTOR&apos;S CERTIFICATION</div>
-        <p className="fd-p fd-small">I certify that the above information represents the test result recorded for the patient stated in this report.</p>
-        <div className="fd-two fd-small" style={{ alignItems: 'end' }}>
-          <div>Doctor&apos;s Name: <V v={v.doctorName} up w={50} /></div>
-          <div>MMC / Registration No.: <V v={v.doctorMmc} w={30} /></div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <div>Doctor&apos;s Signature: {c.sig ? <img src={c.sig} alt="" style={{ height: '12mm', width: 'auto', display: 'inline-block', verticalAlign: 'bottom' }} /> : <V w={45} />}</div>
-          <div>Date: <V v={v.certDate} date w={30} /></div>
-        </div>
-        <div className="fd-grow" />
-        <div className="fd-stamps"><div>OFFICIAL CLINIC STAMP</div><div>DOCTOR&apos;S STAMP</div></div>
-        <p className="fd-note">Note: This report records the test result at the time of testing. Clinical interpretation and further management should be guided by the attending doctor.</p>
-      </Page>
-    );
-  },
-};
-
-/* ------------------------------------------------------------------ */
 /* 6. Urine Drug Report                                                */
 /* ------------------------------------------------------------------ */
 const DRUGS: [string, string][] = [
@@ -820,5 +726,5 @@ const UFEME: DocTemplate = {
   },
 };
 
-export const TEMPLATES: DocTemplate[] = [RUJUKAN, MENJAGA, KUARANTIN, MEDICAL, LAB, FLU, URINE, UFEME, AM];
+export const TEMPLATES: DocTemplate[] = [RUJUKAN, MENJAGA, KUARANTIN, MEDICAL, LAB, URINE, UFEME, AM];
 export const TEMPLATE_ICON_FALLBACK = ClipboardCheck;
