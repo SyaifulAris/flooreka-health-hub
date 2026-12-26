@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, ArrowLeft, CheckCircle2, Download, Eye, FileText, Loader2, Printer, RotateCcw, Send, Share2, ShieldCheck, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Download, Eye, FileText, Loader2, Printer, RotateCcw, Send, Share2, ShieldCheck, Wand2, X } from 'lucide-react';
 import { DOC_CSS } from './doc-css';
 import { ageText, bmi, fmtDate, nowMY, parseMyKad, safeFileName, todayMY } from './doc-utils';
 import { canShareFile, downloadBlob, makePdf, printDocument, waLink } from './doc-export';
@@ -340,6 +340,12 @@ export function DocumentEditor({ tpl, settings, doctors, onClose }: { tpl: DocTe
         {/* Borang */}
         <form tabIndex={-1} className={`min-h-0 overflow-y-auto p-4 ${tab === 'borang' ? 'block' : 'hidden'} lg:block`} onSubmit={(e) => e.preventDefault()} aria-label={`Borang ${tpl.title}`}>
           <div className="space-y-5 pb-10">
+            {tpl.quickFill?.map((q) => (
+              <button key={q.label} type="button" className="btn-soft min-h-[44px] w-full px-3 py-2 text-sm"
+                onClick={() => { setDirty(true); setShareFile(null); setV((prev) => ({ ...prev, ...q.values })); }}>
+                <Wand2 className="h-4 w-4" aria-hidden /> {q.label}
+              </button>
+            ))}
             {tpl.sections.map((sec) => (
               <section key={sec.title} className="card p-4" aria-label={sec.title}>
                 <h3 className="mb-3 text-sm font-extrabold uppercase tracking-wide text-brand-700 dark:text-brand-300">{sec.title}</h3>

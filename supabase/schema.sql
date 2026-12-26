@@ -585,7 +585,7 @@ create policy "tetapan dokumen: baca" on public.document_settings for select to 
 drop policy if exists "tetapan dokumen: pengurus kemas kini" on public.document_settings;
 create policy "tetapan dokumen: pengurus kemas kini" on public.document_settings for update to authenticated using (public.is_manager()) with check (public.is_manager());
 -- Nilai awal diambil daripada templat laporan makmal klinik (boleh diubah di portal)
-insert into public.document_settings (id, phone, email) values (1, '+6017-402 9984', 'polikliflooreka.TJ@gmail.com')
+insert into public.document_settings (id, phone, email) values (1, '+6017-402 9984', 'poliklinikflooreka.tj@gmail.com')
 on conflict (id) do nothing;
 
 -- -----------------------------------------------------------------------------

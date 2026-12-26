@@ -5,7 +5,7 @@
  */
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Baby, ClipboardCheck, FileSignature, FlaskConical, HeartPulse, House, Microscope, Send, TestTube } from 'lucide-react';
+import { Baby, ClipboardCheck, Droplets, FileSignature, FlaskConical, HeartPulse, House, Microscope, Send, TestTube } from 'lucide-react';
 import { bmi, daysInclusive, fmtDate, fmtTime } from './doc-utils';
 
 export type Lang = 'ms' | 'en';
@@ -41,6 +41,8 @@ export type DocTemplate = {
   /** Medan masa yang diisi masa sekarang */
   now?: string[];
   defaults?: Values;
+  /** Butang isi pantas (cth "Semua negatif") – hanya mengisi medan yang disenaraikan */
+  quickFill?: { label: string; values: Values }[];
   /** Ubah suai nilai lain apabila satu medan berubah (cth tukar bahasa surat) */
   onChange?: (key: string, next: Values, prev: Values) => Values;
   /** Isi automatik daripada No. MyKad: tarikh lahir, jantina, umur (pada tarikh rujukan) */
@@ -52,7 +54,7 @@ export const DEFAULT_SETTINGS: DocSettings = {
   clinic_name: 'POLIKLINIK FLOOREKA TERAS JERNANG',
   address: 'No. 43 (GF), Jalan Jernang Jaya 1, Taman Jernang Jaya, 43000 Kajang, Selangor',
   phone: '+6017-402 9984',
-  email: 'polikliflooreka.TJ@gmail.com',
+  email: 'poliklinikflooreka.tj@gmail.com',
 };
 
 /* ------------------------------------------------------------------ */
@@ -733,5 +735,90 @@ const AM: DocTemplate = {
   },
 };
 
-export const TEMPLATES: DocTemplate[] = [RUJUKAN, MENJAGA, KUARANTIN, MEDICAL, LAB, FLU, URINE, AM];
+
+/* ------------------------------------------------------------------ */
+/* 9. UFEME (Urine FEME – dipstik 11 parameter)                        */
+/* ------------------------------------------------------------------ */
+const G = (...xs: string[]) => xs.map((x) => ({ value: x, label: x === 'NEGATIVE' ? 'Negatif' : x === 'NORMAL' ? 'Normal' : x === 'POSITIVE' ? 'Positif' : x === 'TRACE' ? 'Surih (trace)' : x }));
+type UfemeRow = { key: string; name: string; opts: Opt[]; ref: string; normal: (v: string) => boolean };
+const qual = (...ok: string[]) => (v: string) => ok.includes(v);
+const UFEME_ROWS: UfemeRow[] = [
+  { key: 'leu', name: 'Leucocyte', opts: G('NEGATIVE', 'TRACE', '1+', '2+', '3+'), ref: 'Negative', normal: qual('NEGATIVE') },
+  { key: 'nit', name: 'Nitrite', opts: G('NEGATIVE', 'POSITIVE'), ref: 'Negative', normal: qual('NEGATIVE') },
+  { key: 'uro', name: 'Urobilinogen', opts: G('NORMAL', '1+', '2+', '3+'), ref: 'Normal', normal: qual('NORMAL') },
+  { key: 'pro', name: 'Protein', opts: G('NEGATIVE', 'TRACE', '1+', '2+', '3+', '4+'), ref: 'Negative', normal: qual('NEGATIVE') },
+  { key: 'ph', name: 'pH', opts: G('5.0', '5.5', '6.0', '6.5', '7.0', '7.5', '8.0', '8.5', '9.0'), ref: '5.0 – 8.0', normal: (v) => Number(v) >= 5 && Number(v) <= 8 },
+  { key: 'bld', name: 'Blood', opts: G('NEGATIVE', 'TRACE', '1+', '2+', '3+'), ref: 'Negative', normal: qual('NEGATIVE') },
+  { key: 'sg', name: 'Specific Gravity', opts: G('1.000', '1.005', '1.010', '1.015', '1.020', '1.025', '1.030'), ref: '1.005 – 1.030', normal: (v) => Number(v) >= 1.005 && Number(v) <= 1.03 },
+  { key: 'asc', name: 'Ascorbic Acid', opts: G('NEGATIVE', '1+', '2+'), ref: 'Negative', normal: qual('NEGATIVE') },
+  { key: 'ket', name: 'Ketone', opts: G('NEGATIVE', 'TRACE', '1+', '2+', '3+', '4+'), ref: 'Negative', normal: qual('NEGATIVE') },
+  { key: 'bil', name: 'Bilirubin', opts: G('NEGATIVE', '1+', '2+', '3+'), ref: 'Negative', normal: qual('NEGATIVE') },
+  { key: 'glu', name: 'Glucose', opts: G('NEGATIVE', 'TRACE', '1+', '2+', '3+', '4+'), ref: 'Negative', normal: qual('NEGATIVE') },
+];
+const UFEME: DocTemplate = {
+  id: 'ufeme', title: 'Laporan UFEME', desc: 'Urine FEME – keputusan dipstik 11 parameter', lang: 'en', icon: Droplets,
+  fileStem: 'Laporan_UFEME', nameKey: 'name', today: ['date'], now: ['time'],
+  defaults: { specimen: 'MIDSTREAM URINE' },
+  auto: { ic: 'ic', sex: 'sex', sexValues: ['MALE', 'FEMALE'], age: 'age', ref: 'date' },
+  quickFill: [{ label: 'Isi semua negatif / normal (pH & SG diisi sendiri)', values: Object.fromEntries(UFEME_ROWS.filter((r) => r.key !== 'ph' && r.key !== 'sg').map((r) => [r.key, r.opts[0].value])) }],
+  sections: [
+    { title: 'Pesakit', fields: [
+      { key: 'name', label: 'Nama', kind: 'text', max: 120 },
+      { key: 'ic', label: 'No. KP / Pasport', kind: 'ic', max: 30, half: true },
+      { key: 'age', label: 'Umur', kind: 'text', max: 30, half: true },
+      { key: 'sex', label: 'Jantina', kind: 'choice', options: SEX_EN },
+      { key: 'date', label: 'Tarikh ujian', kind: 'date', half: true },
+      { key: 'time', label: 'Masa', kind: 'time', half: true },
+      { key: 'specimen', label: 'Spesimen', kind: 'text', max: 40 },
+    ] },
+    { title: 'Keputusan dipstik', fields: UFEME_ROWS.map((r) => ({ key: r.key, label: `${r.name} (normal: ${r.ref})`, kind: 'choice' as const, options: r.opts })) },
+    { title: 'Ulasan & doktor', fields: [
+      { key: 'comment', label: 'Ulasan / tafsiran (pilihan)', kind: 'textarea', rows: 2, max: 250 },
+      DOCTOR,
+    ] },
+  ],
+  render: (v, c) => {
+    const abn = UFEME_ROWS.filter((r) => v[r.key] && !r.normal(v[r.key]));
+    const done = UFEME_ROWS.every((r) => v[r.key]);
+    return (
+      <Page c={c}>
+        <div className="fd-rule" style={{ marginTop: 0 }} />
+        <div className="fd-ttl" style={{ margin: '1mm 0 1mm' }}>URINE FEME REPORT</div>
+        <div className="fd-rule" style={{ marginBottom: '3.5mm' }} />
+        <div className="fd-two fd-p" style={{ gridTemplateColumns: '1.3fr 1fr' }}>
+          <div><b>NAME :</b> <V v={v.name} up w={65} /></div>
+          <div><b>I/C NO :</b> <V v={v.ic} w={40} /></div>
+          <div><b>AGE :</b> <V v={v.age} w={22} />&nbsp;&nbsp; <b>GENDER :</b> <V v={label(SEX_EN, v.sex)} w={22} /></div>
+          <div><b>DATE :</b> <V v={v.date} date w={24} />&nbsp; <b>TIME :</b> <V v={v.time} time w={16} /></div>
+          <div style={{ gridColumn: '1 / -1' }}><b>SPECIMEN :</b> <V v={v.specimen} up w={50} /></div>
+        </div>
+        <table className="fd-tbl" style={{ marginTop: '2mm' }}>
+          <thead><tr><th style={{ width: '8mm' }} className="fd-c">No.</th><th>PARAMETER</th><th className="fd-c">RESULT</th><th className="fd-c">REFERENCE</th></tr></thead>
+          <tbody>
+            {UFEME_ROWS.map((r, i) => {
+              const val = v[r.key];
+              const bad = !!val && !r.normal(val);
+              return (
+                <tr key={r.key}>
+                  <td className="fd-c">{i + 1}.</td>
+                  <td>{r.key === 'ph' ? 'pH' : r.name.toUpperCase()}</td>
+                  <td className="fd-c">{val ? <b className={bad ? 'fd-pos' : undefined}>{val}{bad ? ' *' : ''}</b> : <V w={24} />}</td>
+                  <td className="fd-c">{r.ref.toUpperCase()}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <p className="fd-small fd-p">* Outside reference range.{v.asc && v.asc !== 'NEGATIVE' ? ' Ascorbic acid may cause false-negative blood, glucose, nitrite and bilirubin results.' : ''}</p>
+        <p className="fd-p"><b>COMMENT :</b> <V v={t(v.comment) || (done && !abn.length ? 'All parameters within reference range.' : '')} w={130} /></p>
+        <div className="fd-rule" />
+        <p className="fd-p"><b>REPORTED BY:</b> {t(v.doctorName) ? <b className="fd-up">{t(v.doctorName)}{t(v.doctorMmc) && ` (MMC ${t(v.doctorMmc)})`}</b> : <V w={90} />}</p>
+        <div className="fd-grow" />
+        <Sign v={v} c={c} lang="en" />
+      </Page>
+    );
+  },
+};
+
+export const TEMPLATES: DocTemplate[] = [RUJUKAN, MENJAGA, KUARANTIN, MEDICAL, LAB, FLU, URINE, UFEME, AM];
 export const TEMPLATE_ICON_FALLBACK = ClipboardCheck;
