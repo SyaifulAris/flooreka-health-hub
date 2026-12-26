@@ -58,4 +58,6 @@ export const DOC_CSS = `
 .fd-right{text-align:right}
 .fd-center{text-align:center}
 .fd-mb0{margin-bottom:0}
+.fd-en{font-style:italic;color:#555;font-size:.82em;font-weight:400}
+.fd-sec .fd-en{color:#dbe3f1}
 `;

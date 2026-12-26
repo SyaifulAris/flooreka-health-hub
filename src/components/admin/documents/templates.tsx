@@ -5,13 +5,13 @@
  */
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Baby, ClipboardCheck, Droplets, FileSignature, FlaskConical, HeartPulse, House, Microscope, Send } from 'lucide-react';
+import { Baby, ClipboardCheck, Droplets, FileSignature, FileWarning, FlaskConical, HandHeart, HeartPulse, House, Microscope, Send } from 'lucide-react';
 import { bmi, daysInclusive, fmtDate, fmtTime } from './doc-utils';
 
 export type Lang = 'ms' | 'en';
 export type Values = Record<string, string>;
 export type DocSettings = { clinic_name: string; address: string; phone: string | null; email: string | null };
-export type DocCtx = { s: DocSettings; sig: string | null };
+export type DocCtx = { s: DocSettings; sig: string | null; sigs?: Record<string, string | null> };
 export type Opt = { value: string; label: string };
 export type FieldKind = 'text' | 'textarea' | 'date' | 'time' | 'ic' | 'choice' | 'multi' | 'number' | 'doctor';
 export type DocField = {
@@ -41,6 +41,8 @@ export type DocTemplate = {
   /** Medan masa yang diisi masa sekarang */
   now?: string[];
   defaults?: Values;
+  /** Tandatangan digital tambahan (selain doktor), cth pesakit & saksi */
+  signatures?: { key: string; label: string }[];
   /** Butang isi pantas (cth "Semua negatif") – hanya mengisi medan yang disenaraikan */
   quickFill?: { label: string; values: Values }[];
   /** Ubah suai nilai lain apabila satu medan berubah (cth tukar bahasa surat) */
@@ -726,5 +728,229 @@ const UFEME: DocTemplate = {
   },
 };
 
-export const TEMPLATES: DocTemplate[] = [RUJUKAN, MENJAGA, KUARANTIN, MEDICAL, LAB, URINE, UFEME, AM];
+
+/* ------------------------------------------------------------------ */
+/* Pembantu dwibahasa                                                  */
+/* ------------------------------------------------------------------ */
+const En = ({ children }: { children: ReactNode }) => <span className="fd-en">{children}</span>;
+function SigBox({ img, lines, width = 72 }: { img?: string | null; lines: ReactNode[]; width?: number }) {
+  return (
+    <div style={{ minWidth: 0 }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {img ? <img className="fd-sigimg" src={img} alt="" style={{ height: '13mm' }} /> : <div style={{ height: '13mm' }} />}
+      <div style={{ borderTop: '0.3mm solid #111', width: `${width}mm`, paddingTop: '0.8mm' }}>
+        {lines.map((l, i) => <div key={i}>{l}</div>)}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 10. Surat Jaga Anak (Sijil Penjaga) – dwibahasa                    */
+/* ------------------------------------------------------------------ */
+const RELATION = o(['IBU', 'Ibu'], ['BAPA', 'Bapa'], ['PENJAGA', 'Penjaga']);
+const REL_EN: Record<string, string> = { IBU: 'Mother', BAPA: 'Father', PENJAGA: 'Guardian' };
+const JAGA: DocTemplate = {
+  id: 'surat-jaga-anak', title: 'Surat Jaga Anak (Sijil Penjaga)', desc: 'Sijil ringkas dwibahasa untuk majikan – tempoh & bilangan hari, diagnosis boleh dirahsiakan', lang: 'ms', icon: HandHeart,
+  fileStem: 'Surat_Jaga_Anak', nameKey: 'child', today: ['visit', 'from', 'date'],
+  defaults: { dxMode: 'nyata' },
+  auto: { ic: 'childIc', age: 'age', ref: 'visit' },
+  sections: [
+    { title: 'Kanak-kanak (pesakit)', fields: [
+      { key: 'child', label: 'Nama kanak-kanak', kind: 'text', max: 120 },
+      { key: 'childIc', label: 'No. MyKid / Sijil Lahir', kind: 'ic', max: 30, half: true },
+      { key: 'age', label: 'Umur', kind: 'text', max: 30, half: true },
+      { key: 'visit', label: 'Tarikh pemeriksaan', kind: 'date', half: true },
+      { key: 'dxMode', label: 'Diagnosis pada sijil', kind: 'choice', options: o(['nyata', 'Nyatakan'], ['rahsia', 'Rahsiakan']) },
+      { key: 'dx', label: 'Diagnosis', kind: 'text', max: 120, placeholder: 'cth: Demam virus / Tonsilitis', help: 'Pilih "Rahsiakan" jika ibu bapa tidak mahu diagnosis dinyatakan kepada majikan.' },
+    ] },
+    { title: 'Ibu / bapa / penjaga', fields: [
+      { key: 'parent', label: 'Nama ibu / bapa / penjaga', kind: 'text', max: 120 },
+      { key: 'parentIc', label: 'No. Kad Pengenalan', kind: 'ic', max: 30, half: true },
+      { key: 'relation', label: 'Hubungan', kind: 'choice', options: RELATION },
+      { key: 'employer', label: 'Majikan / tempat kerja (pilihan)', kind: 'text', max: 120 },
+    ] },
+    { title: 'Tempoh penjagaan', fields: [
+      { key: 'from', label: 'Dari', kind: 'date', half: true },
+      { key: 'to', label: 'Hingga', kind: 'date', half: true },
+      { key: 'date', label: 'Tarikh sijil', kind: 'date', half: true },
+      DOCTOR,
+    ] },
+  ],
+  render: (v, c) => {
+    const days = daysInclusive(v.from, v.to);
+    const dx = v.dxMode === 'rahsia' ? <span>Dirahsiakan atas permintaan <En>(Confidential)</En></span> : <V v={v.dx} w={80} />;
+    return (
+      <Page c={c}>
+        <div className="fd-ttl" style={{ marginBottom: '0.5mm' }}><span>SIJIL MENJAGA ANAK SAKIT</span></div>
+        <p className="fd-center" style={{ marginBottom: '4mm' }}><En>Certificate for Parent / Guardian Caring for a Sick Child</En></p>
+        <p className="fd-p">Disahkan bahawa kanak-kanak di bawah telah diperiksa di klinik ini dan memerlukan penjagaan serta pemantauan oleh ibu/bapa/penjaga di rumah.<br /><En>This is to certify that the child below was examined at this clinic and requires care and supervision by a parent/guardian at home.</En></p>
+        <table className="fd-tbl">
+          <tbody>
+            <tr><th style={{ width: '62mm' }}>Nama kanak-kanak <En>/ Child&apos;s name</En></th><td><V v={v.child} up w={80} /></td></tr>
+            <tr><th>No. MyKid / Sijil Lahir <En>/ ID no.</En></th><td><V v={v.childIc} w={50} /></td></tr>
+            <tr><th>Umur <En>/ Age</En></th><td><V v={v.age} w={30} /></td></tr>
+            <tr><th>Tarikh pemeriksaan <En>/ Date examined</En></th><td><V v={v.visit} date w={30} /></td></tr>
+            <tr><th>Diagnosis</th><td>{dx}</td></tr>
+          </tbody>
+        </table>
+        <table className="fd-tbl">
+          <tbody>
+            <tr><th style={{ width: '62mm' }}>Nama ibu / bapa / penjaga <En>/ Parent / guardian</En></th><td><V v={v.parent} up w={80} /></td></tr>
+            <tr><th>No. Kad Pengenalan <En>/ IC no.</En></th><td><V v={v.parentIc} w={50} /></td></tr>
+            <tr><th>Hubungan <En>/ Relationship</En></th><td>{v.relation ? <b>{v.relation} <En>/ {REL_EN[v.relation]}</En></b> : <span>IBU / BAPA / PENJAGA</span>}</td></tr>
+            {t(v.employer) && <tr><th>Majikan <En>/ Employer</En></th><td><b>{t(v.employer)}</b></td></tr>}
+          </tbody>
+        </table>
+        <div style={{ border: '0.45mm solid #1F3864', borderRadius: '1.5mm', padding: '2.5mm 3.5mm', margin: '1mm 0 2.6mm' }}>
+          <b>Tempoh penjagaan</b> <En>/ Care period</En>: {days ? <b style={{ fontSize: '1.15em' }}>{days} hari <En>/ {days === 1 ? 'day' : 'days'}</En></b> : <V w={18} />}
+          <div style={{ marginTop: '1mm' }}>Dari <En>/ From</En> <V v={v.from} date w={28} />&nbsp;&nbsp; hingga <En>/ to</En> <V v={v.to} date w={28} /></div>
+        </div>
+        <p className="fd-small fd-p">Sijil ini mengesahkan keperluan penjagaan sahaja; kelulusan cuti adalah tertakluk kepada majikan.<br /><En>This certificate confirms the need for care only; leave approval is at the employer&apos;s discretion.</En></p>
+        <div className="fd-grow" />
+        <Sign v={v} c={c} lang="ms" date={v.date} />
+      </Page>
+    );
+  },
+};
+
+/* ------------------------------------------------------------------ */
+/* 11. Akuan Discaj Atas Risiko Sendiri (AOR)                          */
+/* ------------------------------------------------------------------ */
+const AOR_OPTS = ['rujukan', 'wad', 'ambulans', 'rawatan', 'ujian'] as const;
+const AOR_TXT = {
+  ms: {
+    title: 'AKUAN DISCAJ ATAS RISIKO SENDIRI (AOR)', A: 'A. BUTIRAN PESAKIT', B: 'B. MAKLUMAT KLINIKAL', C: 'C. AKUAN PESAKIT / WAKIL', D: 'D. PENGESAHAN DOKTOR',
+    name: 'Nama', ic: 'No. KP', age: 'Umur', sex: 'Jantina', tel: 'Tel.', date: 'Tarikh', time: 'Masa', addr: 'Alamat',
+    dx: 'Diagnosis / tanggapan klinikal', refused: 'Rawatan / tindakan yang disyorkan tetapi DITOLAK', detail: 'Butiran', risks: 'Risiko yang telah diterangkan', advice: 'Nasihat semasa keluar', reason: 'Sebab penolakan', lang: 'Bahasa penerangan',
+    opts: { rujukan: 'Rujukan ke hospital / pakar', wad: 'Kemasukan ke wad', ambulans: 'Pemindahan dengan ambulans', rawatan: 'Rawatan / prosedur yang disyorkan', ujian: 'Ujian / penyiasatan lanjut' } as Record<string, string>,
+    sigP: 'Tandatangan pesakit', sigR: 'Tandatangan wakil', sigW: 'Tandatangan saksi', sigD: 'Tandatangan & cop doktor', dt: 'Tarikh / masa', role: 'Jawatan',
+    doc: 'Saya telah menerangkan keadaan pesakit, rawatan yang disyorkan dan risiko penolakannya dalam bahasa yang difahami oleh pesakit / wakil.',
+    sexes: { LELAKI: 'LELAKI', PEREMPUAN: 'PEREMPUAN' } as Record<string, string>,
+    langs: { 'BAHASA MELAYU': 'BAHASA MELAYU', ENGLISH: 'BAHASA INGGERIS', 'LAIN-LAIN': 'LAIN-LAIN' } as Record<string, string>,
+  },
+  en: {
+    title: 'DISCHARGE AT OWN RISK (AOR) DECLARATION', A: 'A. PATIENT DETAILS', B: 'B. CLINICAL INFORMATION', C: 'C. PATIENT / REPRESENTATIVE DECLARATION', D: "D. DOCTOR'S CONFIRMATION",
+    name: 'Name', ic: 'IC / Passport', age: 'Age', sex: 'Sex', tel: 'Tel.', date: 'Date', time: 'Time', addr: 'Address',
+    dx: 'Diagnosis / clinical impression', refused: 'Recommended treatment / action DECLINED', detail: 'Details', risks: 'Risks explained', advice: 'Advice on leaving', reason: 'Reason for declining', lang: 'Language of explanation',
+    opts: { rujukan: 'Referral to hospital / specialist', wad: 'Hospital admission', ambulans: 'Ambulance transfer', rawatan: 'Recommended treatment / procedure', ujian: 'Further tests / investigations' } as Record<string, string>,
+    sigP: 'Patient signature', sigR: 'Representative signature', sigW: 'Witness signature', sigD: "Doctor's signature & stamp", dt: 'Date / time', role: 'Position',
+    doc: 'I have explained the patient\u2019s condition, the recommended treatment and the risks of declining it in a language the patient / representative understands.',
+    sexes: { LELAKI: 'MALE', PEREMPUAN: 'FEMALE' } as Record<string, string>,
+    langs: { 'BAHASA MELAYU': 'MALAY', ENGLISH: 'ENGLISH', 'LAIN-LAIN': 'OTHER' } as Record<string, string>,
+  },
+};
+const AOR: DocTemplate = {
+  id: 'aor', title: 'Akuan Discaj Atas Risiko Sendiri (AOR)', desc: 'Pesakit menolak rujukan / rawatan & keluar atas risiko sendiri – BM atau English, tandatangan pesakit, saksi & doktor', lang: 'ms', icon: FileWarning,
+  fileStem: 'Akuan_Discaj_AOR', nameKey: 'name', today: ['date'], now: ['time'],
+  defaults: {
+    formLang: 'ms',
+    risks: 'Keadaan kesihatan bertambah teruk, komplikasi serius, kecacatan kekal atau kematian.',
+    advice: 'Dapatkan rawatan segera di hospital terdekat atau hubungi 999 jika keadaan bertambah teruk.',
+    language: 'BAHASA MELAYU',
+  },
+  onChange: (key, next, prev) => {
+    if (key !== 'formLang' || next.formLang === prev.formLang) return next;
+    const T = {
+      ms: { risks: 'Keadaan kesihatan bertambah teruk, komplikasi serius, kecacatan kekal atau kematian.', advice: 'Dapatkan rawatan segera di hospital terdekat atau hubungi 999 jika keadaan bertambah teruk.' },
+      en: { risks: 'Worsening of the condition, serious complications, permanent disability or death.', advice: 'Seek urgent treatment at the nearest hospital or call 999 if the condition worsens.' },
+    };
+    const from = T[prev.formLang === 'en' ? 'en' : 'ms'], to = T[next.formLang === 'en' ? 'en' : 'ms'];
+    const out = { ...next };
+    (['risks', 'advice'] as const).forEach((k) => { if (!t(out[k]) || out[k] === from[k]) out[k] = to[k]; });
+    return out;
+  },
+  auto: { ic: 'ic', sex: 'sex', sexValues: ['LELAKI', 'PEREMPUAN'], age: 'age', ref: 'date' },
+  signatures: [
+    { key: 'patient', label: 'Tandatangan pesakit / wakil' },
+    { key: 'witness', label: 'Tandatangan saksi' },
+  ],
+  sections: [
+    { title: 'Bahasa borang', fields: [
+      { key: 'formLang', label: 'Borang dicetak dalam', kind: 'choice', options: o(['ms', 'Bahasa Melayu'], ['en', 'English']) },
+    ] },
+    { title: 'A. Butiran pesakit', fields: [
+      { key: 'name', label: 'Nama pesakit', kind: 'text', max: 120 },
+      { key: 'ic', label: 'No. KP / MyKid / Pasport', kind: 'ic', max: 30, half: true },
+      { key: 'phone', label: 'No. telefon', kind: 'text', max: 20, half: true },
+      { key: 'age', label: 'Umur', kind: 'text', max: 30, half: true },
+      { key: 'sex', label: 'Jantina', kind: 'choice', options: o(['LELAKI', 'Lelaki'], ['PEREMPUAN', 'Perempuan']) },
+      { key: 'address', label: 'Alamat', kind: 'textarea', rows: 2, max: 200 },
+      { key: 'date', label: 'Tarikh', kind: 'date', half: true },
+      { key: 'time', label: 'Masa', kind: 'time', half: true },
+    ] },
+    { title: 'B. Maklumat klinikal (doktor)', fields: [
+      { key: 'dx', label: 'Diagnosis / tanggapan klinikal', kind: 'textarea', rows: 2, max: 250 },
+      { key: 'refused', label: 'Rawatan / tindakan yang disyorkan tetapi DITOLAK', kind: 'multi', options: AOR_OPTS.map((k) => ({ value: k, label: AOR_TXT.ms.opts[k] })) },
+      { key: 'refusedDetail', label: 'Butiran (pilihan)', kind: 'text', max: 160, placeholder: 'cth: Rujukan ke Jabatan Kecemasan, Hospital Kajang' },
+      { key: 'risks', label: 'Risiko yang telah diterangkan', kind: 'textarea', rows: 2, max: 300 },
+      { key: 'advice', label: 'Nasihat semasa keluar', kind: 'textarea', rows: 2, max: 250 },
+      { key: 'reason', label: 'Sebab penolakan (jika dinyatakan)', kind: 'text', max: 150 },
+      { key: 'language', label: 'Bahasa penerangan kepada pesakit', kind: 'choice', options: o(['BAHASA MELAYU', 'Bahasa Melayu'], ['ENGLISH', 'English'], ['LAIN-LAIN', 'Lain-lain']) },
+    ] },
+    { title: 'C. Wakil (jika pesakit kanak-kanak / tidak berupaya)', fields: [
+      { key: 'rep', label: 'Nama wakil', kind: 'text', max: 120 },
+      { key: 'repIc', label: 'No. KP wakil', kind: 'ic', max: 30, half: true },
+      { key: 'repRel', label: 'Hubungan dengan pesakit', kind: 'text', max: 40, half: true, placeholder: 'cth: Ibu / Suami' },
+    ] },
+    { title: 'D. Saksi & doktor', fields: [
+      { key: 'witness', label: 'Nama saksi (kakitangan)', kind: 'text', max: 120 },
+      { key: 'witnessRole', label: 'Jawatan saksi', kind: 'text', max: 60, half: true, placeholder: 'cth: Jururawat' },
+      DOCTOR,
+    ] },
+  ],
+  render: (v, c) => {
+    const en = v.formLang === 'en';
+    const L = AOR_TXT[en ? 'en' : 'ms'];
+    const byRep = !!t(v.rep);
+    const who = byRep ? v.rep : v.name;
+    const whoIc = byRep ? v.repIc : v.ic;
+    const refused = AOR_OPTS.filter((k) => has(v.refused, k)).map((k) => L.opts[k]);
+    const refusedText = refused.length ? <b>{refused.join(', ').toLowerCase()}</b> : (en ? 'the recommended treatment / action above' : 'rawatan / tindakan yang disyorkan di atas');
+    const clinic = 'Poliklinik Flooreka Teras Jernang';
+    return (
+      <Page c={c}>
+        <div className="fd-ttl" style={{ marginBottom: '2.6mm' }}><span>{L.title}</span></div>
+        <div className="fd-sec" style={{ marginTop: 0 }}>{L.A}</div>
+        <div className="fd-two">
+          <div style={{ gridColumn: '1 / -1' }}>{L.name}: <V v={v.name} up w={110} /></div>
+          <div>{L.ic}: <V v={v.ic} w={40} /></div>
+          <div>{L.age}: <V v={en ? (v.age || '').replace(/\btahun\b/g, 'years').replace(/\bbulan\b/g, 'months').replace(/\bhari\b/g, 'days') : v.age} w={16} />&nbsp; {L.sex}: <V v={L.sexes[v.sex] ?? v.sex} w={18} /></div>
+          <div>{L.tel}: <V v={v.phone} w={40} /></div>
+          <div>{L.date}: <V v={v.date} date w={22} />&nbsp; {L.time}: <V v={v.time} time lang={en ? 'en' : 'ms'} w={16} /></div>
+          <div style={{ gridColumn: '1 / -1' }}>{L.addr}: <V v={v.address} w={120} /></div>
+        </div>
+        <div className="fd-sec">{L.B}</div>
+        <p className="fd-p" style={{ marginBottom: '1.2mm' }}><b>{L.dx}:</b> <V v={v.dx} w={100} /></p>
+        <p style={{ marginBottom: '0.6mm' }}><b>{L.refused}:</b></p>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '4mm', marginBottom: '1mm' }}>
+          {AOR_OPTS.map((k) => <CB key={k} on={has(v.refused, k)} label={L.opts[k]} />)}
+        </div>
+        {t(v.refusedDetail) && <p className="fd-p" style={{ marginBottom: '1.2mm' }}>{L.detail}: <b>{t(v.refusedDetail)}</b></p>}
+        <p className="fd-p" style={{ marginBottom: '1.2mm' }}><b>{L.risks}:</b> <V v={v.risks} w={90} /></p>
+        <p className="fd-p" style={{ marginBottom: '1.2mm' }}><b>{L.advice}:</b> <V v={v.advice} w={90} /></p>
+        {t(v.reason) && <p className="fd-p" style={{ marginBottom: '1.2mm' }}><b>{L.reason}:</b> {t(v.reason)}</p>}
+        <p className="fd-p" style={{ marginBottom: 0 }}><b>{L.lang}:</b> <V v={L.langs[v.language] ?? v.language} w={30} /></p>
+        <div className="fd-sec">{L.C}</div>
+        <p className="fd-p" style={{ textAlign: 'justify' }}>
+          {en ? (
+            <>I, <V v={who} up w={62} /> (IC: <V v={whoIc} w={34} />){byRep ? <>, as the <b>{t(v.repRel) || 'representative'}</b> of the patient above,</> : ','} confirm that the doctor has clearly explained to me the patient&apos;s condition, the recommended treatment and the risks of not receiving it, including the possibility of serious harm or death. I have been given the opportunity to ask questions and I understand the explanation. Of my own free will, I decline {refusedText} and choose to leave the clinic at my own risk. I will not hold {clinic}, its doctors or staff responsible for any consequence of this decision. I understand that I may seek treatment again at this clinic or any health facility at any time.</>
+          ) : (
+            <>Saya, <V v={who} up w={62} /> (No. KP: <V v={whoIc} w={34} />){byRep ? <>, selaku <b>{t(v.repRel) || 'wakil'}</b> kepada pesakit di atas,</> : ','} mengaku bahawa doktor telah menerangkan kepada saya dengan jelas keadaan kesihatan pesakit, rawatan yang disyorkan dan risiko jika rawatan tersebut tidak diterima, termasuk kemungkinan kecederaan serius atau kematian. Saya telah diberi peluang untuk bertanya dan faham akan penerangan tersebut. Dengan kerelaan sendiri, saya menolak {refusedText} dan memilih untuk meninggalkan klinik atas risiko sendiri. Saya tidak akan mempertanggungjawabkan {clinic}, doktor dan kakitangannya atas sebarang akibat daripada keputusan ini. Saya faham bahawa saya boleh mendapatkan rawatan semula di klinik ini atau di mana-mana fasiliti kesihatan pada bila-bila masa.</>
+          )}
+        </p>
+        <div className="fd-sec">{L.D}</div>
+        <p className="fd-p" style={{ marginBottom: 0 }}>{L.doc}</p>
+        <div className="fd-grow" />
+        <div className="fd-small" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', columnGap: '6mm', flex: 'none' }}>
+          <SigBox width={54} img={c.sigs?.patient} lines={[<b key="a">{byRep ? L.sigR : L.sigP}</b>, <span key="b">{L.name}: <V v={who} up w={40} /></span>, <span key="c">{L.dt}: <V v={v.date} date w={18} /> <V v={v.time} time lang={en ? 'en' : 'ms'} w={12} /></span>]} />
+          <SigBox width={54} img={c.sigs?.witness} lines={[<b key="a">{L.sigW}</b>, <span key="b">{L.name}: <V v={v.witness} up w={40} /></span>, <span key="c">{L.role}: <V v={v.witnessRole} w={34} /></span>]} />
+          <SigBox width={54} img={c.sig} lines={[<b key="a">{L.sigD}</b>, <span key="b">{L.name}: <V v={v.doctorName} up w={40} /></span>, <span key="c">MMC: <V v={v.doctorMmc} w={24} /></span>]} />
+        </div>
+      </Page>
+    );
+  },
+};
+
+export const TEMPLATES: DocTemplate[] = [RUJUKAN, MENJAGA, JAGA, KUARANTIN, AOR, MEDICAL, LAB, URINE, UFEME, AM];
 export const TEMPLATE_ICON_FALLBACK = ClipboardCheck;

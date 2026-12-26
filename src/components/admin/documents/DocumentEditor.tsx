@@ -138,6 +138,7 @@ export function DocumentEditor({ tpl, settings, doctors, onClose }: { tpl: DocTe
   const [v, setV] = useState<Values>(() => initialValues(tpl, doctors));
   const autoRef = useRef<Set<string>>(new Set());
   const [sig, setSig] = useState<string | null>(null);
+  const [sigs, setSigs] = useState<Record<string, string | null>>({});
   const [dirty, setDirty] = useState(false);
   const [tab, setTab] = useState<'borang' | 'pratonton'>('borang');
   const [busy, setBusy] = useState<null | 'print' | 'pdf' | 'share'>(null);
@@ -189,6 +190,7 @@ export function DocumentEditor({ tpl, settings, doctors, onClose }: { tpl: DocTe
     setV(initialValues(tpl, doctors));
     autoRef.current = new Set();
     setSig(null);
+    setSigs({});
     setDirty(false);
     setShareFile(null);
     setMsg({ ok: true, text: 'Borang dikosongkan.' });
@@ -243,7 +245,7 @@ export function DocumentEditor({ tpl, settings, doctors, onClose }: { tpl: DocTe
     setFit((f) => (f.fs === fs && f.over === over ? f : { fs, over }));
   });
 
-  const ctx = useMemo(() => ({ s: settings, sig }), [settings, sig]);
+  const ctx = useMemo(() => ({ s: settings, sig, sigs }), [settings, sig, sigs]);
   const docTitle = `${tpl.title}${v[tpl.nameKey] ? ` – ${v[tpl.nameKey]}` : ''}`;
   const fileName = safeFileName(tpl.fileStem, v[tpl.nameKey], todayMY());
   const clinic = (settings.clinic_name || 'Poliklinik Flooreka Teras Jernang').toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase());
@@ -360,6 +362,17 @@ export function DocumentEditor({ tpl, settings, doctors, onClose }: { tpl: DocTe
                 </div>
               </section>
             ))}
+            {tpl.signatures && tpl.signatures.length > 0 && (
+              <section className="card p-4" aria-label="Tandatangan">
+                <h3 className="mb-1 text-sm font-extrabold uppercase tracking-wide text-brand-700 dark:text-brand-300">Tandatangan</h3>
+                <p className="mb-3 text-xs text-muted">Pilihan – untuk PDF/WhatsApp. Jika dicetak, boleh ditandatangani dengan pen. Tandatangan tidak disimpan.</p>
+                <div className="space-y-3">
+                  {tpl.signatures.map((sg) => (
+                    <SignaturePad key={sg.key} label={sg.label} value={sigs[sg.key] ?? null} onChange={(x) => { setSigs((p) => ({ ...p, [sg.key]: x })); setShareFile(null); setDirty(true); }} />
+                  ))}
+                </div>
+              </section>
+            )}
             <p className="text-xs text-muted">Medan yang dibiarkan kosong dicetak sebagai garisan kosong untuk diisi dengan tangan. Tarikh dicetak dalam format hh/bb/tttt.</p>
           </div>
         </form>

@@ -36,7 +36,7 @@ function cropped(canvas: HTMLCanvasElement): string | null {
   return out.toDataURL('image/png');
 }
 
-export function SignaturePad({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+export function SignaturePad({ value, onChange, label = 'Tandatangan doktor' }: { value: string | null; onChange: (v: string | null) => void; label?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const last = useRef<{ x: number; y: number } | null>(null);
@@ -102,17 +102,17 @@ export function SignaturePad({ value, onChange }: { value: string | null; onChan
   if (!open) {
     return (
       <button type="button" className="btn-soft min-h-[44px] w-full px-3 py-2 text-sm" onClick={() => setOpen(true)}>
-        <PenLine className="h-4 w-4" aria-hidden /> Tandatangan digital doktor (pilihan)
+        <PenLine className="h-4 w-4" aria-hidden /> {label} – digital (pilihan)
       </button>
     );
   }
   return (
     <div>
-      <p className="label">Tandatangan doktor</p>
+      <p className="label">{label}</p>
       <canvas
         ref={ref}
         role="img"
-        aria-label="Ruang tandatangan. Lukis tandatangan dengan jari, pen atau tetikus."
+        aria-label={`Ruang ${label.toLowerCase()}. Lukis dengan jari, pen atau tetikus.`}
         className="h-36 w-full cursor-crosshair touch-none rounded-2xl border-2 border-dashed border-line bg-white"
         onPointerDown={down}
         onPointerMove={move}
