@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import {
   BookOpen, Gamepad2, Brain, Calculator, Megaphone, Stethoscope, Lightbulb, HelpCircle, MapPin, ArrowRight,
-  Phone, Navigation, ShieldCheck, Sparkles, HeartHandshake, Search, Clock, Baby, Users, MonitorPlay,
+  Phone, Navigation, ShieldCheck, Sparkles, HeartHandshake, Search, Clock, Baby, Users, MonitorPlay, BookOpenCheck,
 } from 'lucide-react';
 import { CLINIC, FULL_ADDRESS, MAP_LINKS } from '@/lib/clinic';
 import { T } from '@/lib/i18n';
@@ -16,6 +16,7 @@ import { TipOfDay } from '@/components/home/TipOfDay';
 import { NewsList } from '@/components/home/NewsList';
 import { PromoList } from '@/components/home/PromoList';
 import { getPromotions } from '@/lib/server-data';
+import { FORMULARI_DATA } from '@/lib/formulari-data';
 
 export const revalidate = 60;
 import { ArticleCard } from '@/components/ui/ArticleCard';
@@ -37,6 +38,7 @@ const QUICK = [
   { href: '/permainan', title: 'Permainan Kesihatan', desc: '7 permainan mendidik', icon: Gamepad2, tone: 'bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-900/50 dark:text-fuchsia-300' },
   { href: '/kuiz', title: 'Kuiz Kesihatan', desc: '150 soalan, 3 tahap', icon: Brain, tone: 'bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300' },
   { href: '/kalkulator', title: 'Kalkulator Kesihatan', desc: 'BMI, tekanan darah & lain-lain', icon: Calculator, tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' },
+  { href: '/formulari', title: 'Formulari Ubat', desc: `Dos & indikasi ${FORMULARI_DATA.count.toLocaleString('en-MY')} ubat`, icon: BookOpenCheck, tone: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/50 dark:text-cyan-300' },
   { href: '/promosi', title: 'Promosi Klinik', desc: 'Pakej & pengumuman terkini', icon: Megaphone, tone: 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300' },
   { href: '/perkhidmatan', title: 'Perkhidmatan Klinik', desc: 'Rawatan & pemeriksaan', icon: Stethoscope, tone: 'bg-teal-100 text-teal-700 dark:bg-teal-900/50 dark:text-teal-300' },
   { href: '/tip-harian', title: 'Tip Kesihatan Harian', desc: '365 tip praktikal', icon: Lightbulb, tone: 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300' },
@@ -120,16 +122,16 @@ export default async function HomePage() {
               <OpenStatusBadge />
             </div>
           </div>
-          <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
             {QUICK.map((q, i) => (
               <li key={q.href} className="animate-fadeup" style={{ animationDelay: `${i * 40}ms` }}>
-                <Link href={q.href} className="card card-hover group flex h-full flex-col gap-3 p-4 sm:flex-row sm:items-center sm:p-5">
+                <Link href={q.href} className="card card-hover group flex h-full flex-col gap-3 p-4 sm:flex-row sm:items-center sm:p-5 lg:flex-col lg:items-start">
                   <span className={`icon-tile h-14 w-14 ${q.tone}`}><q.icon className="h-7 w-7" aria-hidden /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-base font-bold leading-tight sm:text-lg">{q.title}</span>
                     <span className="mt-0.5 block text-sm text-muted">{q.desc}</span>
                   </span>
-                  <ArrowRight className="hidden h-5 w-5 text-brand-600 transition group-hover:translate-x-1 sm:block" aria-hidden />
+                  <ArrowRight className="hidden h-5 w-5 text-brand-600 transition group-hover:translate-x-1 sm:block lg:hidden" aria-hidden />
                 </Link>
               </li>
             ))}

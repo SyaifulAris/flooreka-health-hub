@@ -9,7 +9,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
   const statics: [string, number, MetadataRoute.Sitemap[number]['changeFrequency']][] = [
     ['', 1, 'daily'], ['/info-kesihatan', 0.9, 'weekly'], ['/hubungi', 0.9, 'monthly'], ['/perkhidmatan', 0.8, 'monthly'],
-    ['/permainan', 0.8, 'monthly'], ['/kuiz', 0.7, 'monthly'], ['/kalkulator', 0.7, 'monthly'], ['/promosi', 0.7, 'weekly'],
+    ['/permainan', 0.8, 'monthly'], ['/kuiz', 0.7, 'monthly'], ['/kalkulator', 0.7, 'monthly'], ['/formulari', 0.7, 'monthly'], ['/promosi', 0.7, 'weekly'],
     ['/hebahan', 0.7, 'weekly'], ['/tip-harian', 0.6, 'daily'], ['/soalan-lazim', 0.6, 'monthly'], ['/ruang-menunggu', 0.4, 'monthly'],
     ['/pasang-aplikasi', 0.4, 'yearly'], ['/privasi', 0.2, 'yearly'], ['/penafian', 0.2, 'yearly'],
   ];

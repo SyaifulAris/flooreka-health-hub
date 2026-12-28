@@ -9,6 +9,7 @@ const dict = {
   'nav.games': ['Main & Belajar', 'Play & Learn'],
   'nav.quiz': ['Kuiz', 'Quiz'],
   'nav.tools': ['Kalkulator', 'Calculators'],
+  'nav.formulary': ['Formulari Ubat', 'Drug Formulary'],
   'nav.services': ['Perkhidmatan', 'Services'],
   'nav.promos': ['Promosi', 'Promotions'],
   'nav.news': ['Hebahan', 'Health Updates'],

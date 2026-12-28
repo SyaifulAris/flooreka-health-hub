@@ -22,6 +22,7 @@ const PRIMARY: { href: string; k: DictKey }[] = [
   { href: '/hubungi', k: 'nav.contact' },
 ];
 const MORE: { href: string; k: DictKey }[] = [
+  { href: '/formulari', k: 'nav.formulary' },
   { href: '/promosi', k: 'nav.promos' },
   { href: '/hebahan', k: 'nav.news' },
   { href: '/tip-harian', k: 'nav.tips' },

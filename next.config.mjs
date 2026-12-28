@@ -60,6 +60,8 @@ const nextConfig = {
         ],
       },
       { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      // Data formulari: nama fail berhash, kandungan tidak berubah
+      { source: '/data/:file(formulari-[0-9a-f]+\\.json)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
     ];
   },
 };

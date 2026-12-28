@@ -14,6 +14,7 @@ const cols = [
       ['/tip-harian', 'Tip Kesihatan Harian'],
       ['/hebahan', 'Hebahan Kesihatan'],
       ['/kalkulator', 'Kalkulator Kesihatan'],
+      ['/formulari', 'Formulari Ubat'],
       ['/soalan-lazim', 'Soalan Lazim'],
     ],
   },

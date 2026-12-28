@@ -2,7 +2,7 @@
  * - Tiada maklumat peribadi atau data admin disimpan dalam cache.
  * - /admin, permintaan API dan semua permintaan ke domain lain (Supabase, Google Maps, WhatsApp) TIDAK dicache.
  */
-const VERSION = 'fhh-v1.0.0';
+const VERSION = 'fhh-v1.1.0';
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 
@@ -22,6 +22,7 @@ const OFFLINE_PAGES = [
   '/info-kesihatan/asma',
   '/info-kesihatan/kebersihan-tangan',
   '/hubungi',
+  '/formulari',
 ];
 const CORE_ASSETS = ['/offline.html', '/logo/flooreka-teras-jernang.png', '/icons/icon-192.png', '/icons/icon-512.png', '/manifest.webmanifest'];
 
@@ -64,6 +65,18 @@ self.addEventListener('fetch', (event) => {
 
   // Fail statik Next.js (nama fail berhash – kekal)
   if (url.pathname.startsWith('/_next/static/')) {
+    event.respondWith(caches.open(STATIC_CACHE).then(async (c) => {
+      const hit = await c.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) c.put(req, res.clone());
+      return res;
+    }));
+    return;
+  }
+
+  // Data formulari ubat (nama fail berhash, data awam tanpa maklumat peribadi): cache dahulu
+  if (/^\/data\/formulari-[0-9a-f]+\.json$/.test(url.pathname)) {
     event.respondWith(caches.open(STATIC_CACHE).then(async (c) => {
       const hit = await c.match(req);
       if (hit) return hit;

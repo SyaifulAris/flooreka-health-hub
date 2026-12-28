@@ -117,6 +117,22 @@ Untuk menjana semula data awal pangkalan data: `npx tsx scripts/gen-seed.ts` →
 - Jemput **semua** pesakit secara neutral. Jangan beri ganjaran, diskaun atau hadiah untuk ulasan, jangan minta bintang tertentu, dan jangan tulis ulasan bagi pihak pesakit. Ini melanggar dasar Google dan boleh menyebabkan ulasan dipadam.
 - Jika profil Google berubah, tetapkan `NEXT_PUBLIC_GOOGLE_PLACE_ID` (dan `NEXT_PUBLIC_GOOGLE_CID`) di Vercel, kemudian deploy semula.
 
+## Formulari Ubat (awam, /formulari)
+
+Halaman terbuka kepada semua tanpa log masuk. Data ialah salinan FormulariKu ([SyaifulAris/formulary](https://github.com/SyaifulAris/formulary)), yang dibina daripada formulari HDOK 2023, HRPB 2024 dan HTAA 2025 dalam [ihsanmyhealth-art/formulary](https://github.com/ihsanmyhealth-art/formulary).
+
+- Data: `public/data/formulari-<hash>.json` (dimuat oleh pelayar hanya di halaman /formulari, dicache 1 tahun kerana nama fail berhash; service worker menyimpannya untuk kegunaan luar talian).
+- Kod: `src/lib/formulari.ts` (label, carian, cadangan ejaan; diport daripada `cari.js` FormulariKu), `src/components/formulari/FormulariApp.tsx`, `src/app/formulari/page.tsx`.
+- Kemas kini selepas FormulariKu dikemas kini:
+  ```
+  npm run sync:formulari          # muat turun ubat.js terkini daripada GitHub
+  npx tsx scripts/test-formulari.ts
+  ```
+  Skrip memadam fail JSON lama dan menulis semula `src/lib/formulari-data.ts` (laluan fail, bilangan ubat, tahun formulari, tarikh segerak). Commit kedua-duanya.
+- Teks indikasi dan dos dipaparkan seperti dalam formulari sumber; ralat sumber (contohnya dos yang tersalah taip) mesti dibetulkan dalam FormulariKu, bukan di sini.
+- Notis kecemasan halaman memaparkan 999 dan Pusat Racun Negara 04-653 6999 (daripada prn.usm.my) – semak nombor setiap tahun.
+- Frank Shann *Drug Doses* tidak dimasukkan: buku dan aplikasinya berhak cipta dan berbayar (edisi semasa ialah edisi ke-17, 2017).
+
 ## Kalkulator dos pediatrik – sumber & cara kemas kini
 
 Data dos ada dalam `src/lib/clinical-calc.ts` (`PAEDS_DRUGS`, `AGE_WARNINGS`, fungsi `nebMix`). Ujian: `npx tsx scripts/test-clinical.ts`.
